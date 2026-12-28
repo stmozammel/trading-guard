@@ -1,1 +1,6 @@
-﻿pycache/n*.pycn.envn*.dbn.venv/
+**pycache**/
+*.py[cod]
+.env
+*.db
+venv/
+.venv/
