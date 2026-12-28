@@ -133,4 +133,4 @@ def record_day_override(cycle_date: str, reason: str, at_iso: str):
             "updated_at": at_iso,
         },
     )
-    entry.setdefault("overrides", []).append({"
+    entry.setdefault("overrides", []).append({"at": at_iso})
