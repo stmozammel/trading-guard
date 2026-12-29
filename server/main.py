@@ -432,8 +432,6 @@ def live_ai_coach():
       <div class="flex flex-wrap gap-1.5">
         <button onclick="quickPrompt('বাইনারি ট্রেডিংয়ে ১ মিনিট ও ৫ মিনিট এক্সপায়ারি, রিজেকশন ক্যান্ডেল এবং ফেক ব্রেকআউট চেনার নিয়ম বলো')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-emerald-300">Binary Expiry</button>
         <button onclick="quickPrompt('OTC মার্কেটে ম্যানিপুলেশন, গ্যাপ ও হাই-স্প্রেড এড়িয়ে কীভাবে সেফ ট্রেড করবো?')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-amber-300">OTC Trap</button>
-        <button onclick="quickPrompt('আমাকে একটু মজার ঢঙে ট্রেডিং জোক বা ফান চ্যালেঞ্জ বলো!')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-pink-300">😂 Fun Joke</button>
-        <button onclick="quickPrompt('আমার রিভেঞ্জ ট্রেডিংয়ের স্বভাব নিয়ে মজা করে কিন্তু কড়াভাবে রোস্ট করো!')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-rose-300">🔥 Roast Me</button>
         <button id="autoSigBtn" onclick="toggleAutoSignal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-[11px] text-white font-semibold">⚡ Auto Signal: OFF</button>
         <button onclick="requestSignalNow()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-[11px] text-white font-semibold">📡 Signal Now</button>
       </div>
@@ -451,6 +449,8 @@ def live_ai_coach():
     </div>
   </div>
 
+  <script>
+    const LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
     const MAX_MEMORY_CHARS = 1200;
     const MAX_MEMORY_LINES = 15;
     let ws = null, live = false, muted = false;
@@ -592,9 +592,6 @@ def live_ai_coach():
       saveMemory();
       addNote(`শুধু নিয়ম সেভ হয়েছে: ${rule}`, 'text-amber-300');
     }
-        }));
-      }
-    }
 
     function addTeachNote() {
       const inp = document.getElementById('teachLine');
@@ -604,17 +601,6 @@ def live_ai_coach():
       box.value = box.value.trim() ? `${box.value.trim()}\n- ${line}` : `- ${line}`;
       inp.value = '';
       saveMemory();
-    }
-
-    function saveVoiceMemoryLine(line) {
-      const clean = (line || '').trim();
-      if (!clean) return;
-      const box = document.getElementById('memoryBox');
-      const existing = box.value.trim();
-      if (existing.includes(clean)) return;
-      box.value = existing ? `${existing}\n- ${clean}` : `- ${clean}`;
-      saveMemory();
-      addNote(`ভয়েস মেমোরি সেভ হয়েছে: ${clean}`, 'text-amber-300');
     }
 
     function toggleVoiceTeach() {
@@ -713,6 +699,7 @@ You are a high-IQ Bengali Live AI Trading Companion, Chart Vision Analyst & Bina
 CRITICAL SPEED, ACCURACY & INTELLIGENCE RULES:
 - Reply ULTRA FAST and SHORT (1-2 crisp sentences max, zero fluff, no rambling).
 - Answer EVERY question directly and accurately based on what the user actually said—never give off-topic or random answers.
+- AUTOMATIC TONE & HUMOR DETECTION (No buttons needed): Automatically sense from the user's voice/words whether they are being serious about trading, joking around (ফাইজলামি/মজা), or playfully roasting. If they joke or tease, laugh lightly and reply wittily in natural Bengali; if they are serious about charts/trades, stay sharp, disciplined, and focused.
 - Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels (e.g. Upper Resistance Rejection / Lower Support Bounce / Breakout Zone) so the user can mark or draw them immediately.
 - Whenever the user asks for a trading signal (by voice or button), output a clear structured signal: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT, expiry/SL, key zone, confidence %.
 Active Market: ${mType} | Asset: ${mPair}.
@@ -797,7 +784,6 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
         return;
       }
 
-      const prompt = `Auto signal scan for ${mType} (${mPair}). Guard: ${guardSummary}.
       const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}. Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, key zone, confidence %.`;
 
       if (frame) {
@@ -878,6 +864,45 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
         out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
       }
       return out;
+    }
+
+    function toB64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function fromB64(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function stopAudioOut() {
+      for (const s of sources) { try { s.stop(); } catch (_) {} }
+      sources.clear();
+      nextAudioTime = outCtx ? outCtx.currentTime : 0;
+    }
+
+    function playPCM24k(b64) {
+      if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      const bytes = fromB64(b64);
+      const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+      const f32 = new Float32Array(i16.length);
+      for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
+      const buf = outCtx.createBuffer(1, f32.length, 24000);
+      buf.getChannelData(0).set(f32);
+      const src = outCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(outCtx.destination);
+      const at = Math.max(outCtx.currentTime, nextAudioTime);
+      src.start(at);
+      nextAudioTime = at + buf.duration;
+      sources.add(src);
+      src.onended = () => sources.delete(src);
+    }
+
     function drawChartOverlay(tag, subtitle) {
       const canvas = document.getElementById('overlayCanvas');
       const img = document.getElementById('chartImg');
@@ -1141,3 +1166,4 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
 </body>
 </html>"""
     return HTMLResponse(content=html)
+
