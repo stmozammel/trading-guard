@@ -843,7 +843,7 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       micLpFilter.frequency.value = 3600;
       micLpFilter.Q.value = 0.7;
 
-      micProc = micCtx.createScriptProcessor(1024, 1, 1);
+      micProc = micCtx.createScriptProcessor(512, 1, 1);
       micProc.onaudioprocess = (e) => {
         if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
         const ch = e.inputBuffer.getChannelData(0);
@@ -971,6 +971,9 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
             model: LIVE_MODEL,
             generationConfig: {
               responseModalities: ['AUDIO'],
+              maxOutputTokens: 120,
+              temperature: 0.4,
+              thinkingConfig: { thinkingBudget: 0 },
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
             },
             outputAudioTranscription: {},
