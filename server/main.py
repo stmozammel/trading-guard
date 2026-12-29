@@ -384,5 +384,3 @@ def emergency_unlock(payload: EmergencyUnlockRequest, x_admin_key: str | None = 
     STATE["override_logs"].append({"cycle_date": c_date, "reason": payload.reason, "at": at_iso})
     record_day_override(c_date, payload.reason, at_iso)
     return {"ok": True, "cycle_date": c_date, "unlocked_at": at_iso, "reason": payload.reason}
-
-```
