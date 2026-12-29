@@ -10,6 +10,8 @@ app = FastAPI(title="Daily Discipline")
 
 TZ = ZoneInfo("Asia/Dhaka")
 ADMIN_PIN = os.getenv("DISCIPLINE_ADMIN_PIN", "1234")
+SERVER_MEMORY: list[str] = []
+MAX_SERVER_MEMORY = 20
 
 # ইন-মেমরি স্টেট (সার্ভার রিস্টার্ট হলে রিসেট হবে)
 STATE = {
@@ -51,6 +53,10 @@ class RulesUpdate(BaseModel):
 class LockRequest(BaseModel):
     minutes: int = Field(default=60, ge=1, le=1440)
     reason: str = Field(default="Manual discipline lock")
+
+
+class MemoryItem(BaseModel):
+    text: str = Field(..., min_length=2, max_length=300)
 
 
 def _now() -> datetime:
@@ -212,6 +218,21 @@ def calendar_view(days: int = Query(default=7, ge=1, le=31)):
     }
 
 
+@app.get("/memory")
+def get_server_memory():
+    return {"items": SERVER_MEMORY}
+
+
+@app.post("/memory")
+def save_server_memory(item: MemoryItem):
+    txt = item.text.strip()
+    if txt and txt not in SERVER_MEMORY:
+        SERVER_MEMORY.append(txt)
+        if len(SERVER_MEMORY) > MAX_SERVER_MEMORY:
+            del SERVER_MEMORY[:-MAX_SERVER_MEMORY]
+    return {"ok": True, "items": SERVER_MEMORY}
+
+
 @app.get("/", response_class=HTMLResponse)
 def guard_home():
     html = r"""<!DOCTYPE html>
@@ -324,11 +345,11 @@ def live_ai_coach():
           <option value="আয়েশা">আয়েশা</option>
           <option value="মাহি">মাহি</option>
           <option value="রাইসা">রাইসা</option>
-          <option value="তানহা">তানহা</option>
-          <option value="custom">কাস্টম</option>
-        </select>
-        <input id="aiName" type="text" value="সুফিয়া" placeholder="AI-এর নাম"
-          class="w-24 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-emerald-300 focus:outline-none focus:border-emerald-400" />
+    <!-- API Key + Voice -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
+      <div class="flex gap-2">
+        <input id="apiKey" type="password" placeholder="Gemini API Key"
+          class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400" />
         <select id="voiceSel" class="shrink-0 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200">
           <option value="Kore" selected>Kore</option>
           <option value="Aoede">Aoede</option>
@@ -366,26 +387,6 @@ def live_ai_coach():
         <button onclick="logTradeToGuard()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold text-xs border border-slate-700">
           + Log Trade
         </button>
-      </div>
-    </div>
-
-    <!-- Teach / Memory Box -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold text-amber-300">🧠 AI Training Memory (যা শেখাবেন মনে রাখবে)</span>
-        <div class="flex items-center gap-1.5">
-          <button id="voiceTeachBtn" onclick="toggleVoiceTeach()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700">🎙️ Teach Voice</button>
-          <button onclick="clearMemory()" class="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 font-bold text-[11px] border border-slate-700">Clear</button>
-          <button onclick="saveMemory()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]">Save Memory</button>
-        </div>
-      </div>
-      <textarea id="memoryBox" rows="3" maxlength="1200" placeholder="যেমন: ২টা লস করলে সাথে সাথে ট্রেড বন্ধ। OTC-তে ওভার-ট্রেডিং না।..."
-        class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"></textarea>
-      <div class="flex gap-2">
-        <input id="teachLine" type="text" placeholder="দ্রুত নতুন নিয়ম/নোট যোগ করুন..."
-          onkeydown="if(event.key==='Enter') addTeachNote()"
-          class="min-w-0 flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-400" />
-        <button onclick="addTeachNote()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 text-amber-300 font-semibold text-xs border border-slate-700">+ Teach</button>
       </div>
     </div>
 
@@ -451,38 +452,58 @@ def live_ai_coach():
 
   <script>
     const LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
-    const MAX_MEMORY_CHARS = 1200;
-    const MAX_MEMORY_LINES = 15;
+    const FIXED_AI_NAME = 'সুফিয়া';
     let ws = null, live = false, muted = false;
     let micCtx = null, micStream = null, micProc = null, micSrc = null;
     let outCtx = null, nextAudioTime = 0, sources = new Set();
     let visionStream = null, visionMode = null, frameTimer = null;
     let guardSummary = 'blocked=unknown';
+    let serverMemory = [];
     let reconnectTimer = null, manualStop = false;
     let autoSignalOn = false, autoSignalTimer = null, lastChartBase64 = null;
-    let voiceTeachRec = null, voiceTeachActive = false;
-    let micHpFilter = null, micGateGain = null;
+    let micHpFilter = null, micLpFilter = null;
 
     window.addEventListener('DOMContentLoaded', () => {
       const k = localStorage.getItem('gemini_api_key');
       const v = localStorage.getItem('gemini_voice');
-      const n = localStorage.getItem('ai_custom_name');
-      const m = localStorage.getItem('ai_training_memory');
       if (k) document.getElementById('apiKey').value = k;
       if (v) document.getElementById('voiceSel').value = v;
-      if (n) document.getElementById('aiName').value = n;
-      else document.getElementById('aiName').value = 'সুফিয়া';
-      syncAINamePreset();
-      if (m) document.getElementById('memoryBox').value = m;
       updateTitle();
+      loadServerMemory();
       checkGuard();
     });
 
-    function syncAINamePreset() {
-      const sel = document.getElementById('aiNamePreset');
-      const cur = getAIName();
-      const match = Array.from(sel.options).some(o => o.value === cur);
-      sel.value = match ? cur : 'custom';
+    function getAIName() {
+      return FIXED_AI_NAME;
+    }
+
+    function updateTitle() {
+      document.getElementById('aiTitle').textContent = `Live AI — ${FIXED_AI_NAME} v3`;
+    }
+
+    async function loadServerMemory() {
+      try {
+        const res = await fetch('/memory');
+        if (!res.ok) return;
+        const d = await res.json();
+        serverMemory = Array.isArray(d.items) ? d.items : [];
+      } catch (_) {}
+    }
+
+    async function saveToServerMemory(text) {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      try {
+        const res = await fetch('/memory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: clean })
+        });
+        if (!res.ok) return;
+        const d = await res.json();
+        serverMemory = Array.isArray(d.items) ? d.items : serverMemory;
+        addNote(`সার্ভারে সেভ হয়েছে: ${clean}`, 'text-emerald-300');
+      } catch (_) {}
     }
 
     function applyAINamePreset() {
@@ -528,11 +549,8 @@ def live_ai_coach():
     function saveSettings() {
       localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
       localStorage.setItem('gemini_voice', document.getElementById('voiceSel').value);
-      localStorage.setItem('ai_custom_name', getAIName());
-      syncAINamePreset();
       updateTitle();
-      setStatus(`সেটিংস সেভ হয়েছে (নাম: ${getAIName()})।`, 'text-sky-400');
-      addNote(`সেটিংস সেভ হয়েছে — AI নাম: ${getAIName()}`, 'text-sky-400');
+      setStatus(`সেটিংস সেভ হয়েছে।`, 'text-sky-400');
       checkGuard();
     }
 
@@ -682,12 +700,12 @@ def live_ai_coach():
     }
 
     function buildSystemPrompt() {
-      const name = getAIName();
+      const name = FIXED_AI_NAME;
       const userName = 'এসকে ট্রেডার 99 (SK Trader 99)';
       const vibe = document.getElementById('vibeSel')?.value || 'Coach';
       const mType = document.getElementById('marketType').value;
       const mPair = (document.getElementById('marketPair').value || 'EURUSD').trim();
-      const memory = (document.getElementById('memoryBox').value || '').trim();
+      const memory = serverMemory.join('\n');
       const vibeGuide = {
         Coach: 'Calm, sharp trading coach.',
         Fun: 'Playful, witty Bengali friend who jokes lightly while keeping risk safe.',
@@ -699,6 +717,7 @@ You are a high-IQ Bengali Live AI Trading Companion, Chart Vision Analyst & Bina
 CRITICAL SPEED, ACCURACY & INTELLIGENCE RULES:
 - Reply ULTRA FAST and SHORT (1-2 crisp sentences max, zero fluff, no rambling).
 - Answer EVERY question directly and accurately based on what the user actually said—never give off-topic or random answers.
+- HONESTY RULE: If you do NOT know something, don't have enough data/chart visibility, or aren't sure, DO NOT guess or make up an answer—honestly say in Bengali: "এটা আমি নিশ্চিত না, আপনি আপডেট করে দিলে আমি শিখে নেবো।"
 - AUTOMATIC TONE & HUMOR DETECTION (No buttons needed): Automatically sense from the user's voice/words whether they are being serious about trading, joking around (ফাইজলামি/মজা), or playfully roasting. If they joke or tease, laugh lightly and reply wittily in natural Bengali; if they are serious about charts/trades, stay sharp, disciplined, and focused.
 - Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels (e.g. Upper Resistance Rejection / Lower Support Bounce / Breakout Zone) so the user can mark or draw them immediately.
 - Whenever the user asks for a trading signal (by voice or button), output a clear structured signal: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT, expiry/SL, key zone, confidence %.
@@ -934,68 +953,40 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       ctx.fillText('Res Zone (Top) / Sup Zone (Bottom)', 24, 50);
     }
 
-    async function startMic() {
-      micStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: { ideal: true },
-          noiseSuppression: { ideal: true },
-          autoGainControl: { ideal: true }
-        }
-      });
-      micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-      micSrc = micCtx.createMediaStreamSource(micStream);
-
-      // High-pass filter cuts low rumble/fan/traffic noise outside human voice
+      // High-pass + Low-pass bandpass keeps only human voice (140Hz–3600Hz)
       micHpFilter = micCtx.createBiquadFilter();
       micHpFilter.type = 'highpass';
-      micHpFilter.frequency.value = 160;
-      micHpFilter.Q.value = 0.8;
+      micHpFilter.frequency.value = 140;
+      micHpFilter.Q.value = 0.7;
 
-      // Soft noise gate gain to mute background hiss when not speaking
-      micGateGain = micCtx.createGain();
-      micGateGain.gain.value = 0.0;
+      micLpFilter = micCtx.createBiquadFilter();
+      micLpFilter.type = 'lowpass';
+      micLpFilter.frequency.value = 3600;
+      micLpFilter.Q.value = 0.7;
 
-      micProc = micCtx.createScriptProcessor(512, 1, 1);
-      let speechFrames = 0, hangFrames = 0;
+      micProc = micCtx.createScriptProcessor(1024, 1, 1);
       micProc.onaudioprocess = (e) => {
         if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
         const ch = e.inputBuffer.getChannelData(0);
-        let rms = 0;
-        for (let i = 0; i < ch.length; i++) rms += ch[i] * ch[i];
-        rms = Math.sqrt(rms / ch.length);
-
-        const isVoice = rms > 0.032;
-        if (isVoice) {
-          hangFrames = 14;
-          micGateGain.gain.setTargetAtTime(1.0, micCtx.currentTime, 0.015);
-          speechFrames++;
-          if (speechFrames % 5 === 1) document.getElementById('stateText').textContent = 'ভয়েস ক্লিয়ার — কথা শুনছি...';
-        } else if (hangFrames > 0) {
-          hangFrames--;
-        } else {
-          micGateGain.gain.setTargetAtTime(0.0, micCtx.currentTime, 0.03);
-          return;
-        }
-
-        const gated = new Float32Array(ch.length);
-        const g = micGateGain.gain.value;
-        for (let i = 0; i < ch.length; i++) gated[i] = ch[i] * g;
-
-        const pcm = floatToPCM16(gated);
+        // Gentle noise floor check: suppress steady quiet background hiss without blocking normal speech
+        let sum = 0;
+        for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+        const rms = Math.sqrt(sum / ch.length);
+        const sendBuf = rms < 0.008 ? new Float32Array(ch.length) : ch;
+        const pcm = floatToPCM16(sendBuf);
         ws.send(JSON.stringify({
           realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx.sampleRate)}` } }
         }));
       };
       micSrc.connect(micHpFilter);
-      micHpFilter.connect(micGateGain);
-      micGateGain.connect(micProc);
+      micHpFilter.connect(micLpFilter);
+      micLpFilter.connect(micProc);
       micProc.connect(micCtx.destination);
     }
 
     function stopMic() {
       if (micProc) { try { micProc.disconnect(); } catch (_) {} micProc = null; }
-      if (micGateGain) { try { micGateGain.disconnect(); } catch (_) {} micGateGain = null; }
+      if (micLpFilter) { try { micLpFilter.disconnect(); } catch (_) {} micLpFilter = null; }
       if (micHpFilter) { try { micHpFilter.disconnect(); } catch (_) {} micHpFilter = null; }
       if (micSrc) { try { micSrc.disconnect(); } catch (_) {} micSrc = null; }
       if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
@@ -1139,10 +1130,8 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
           document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
           const curTxt = document.getElementById('aiReplyText').textContent;
           if (curTxt && curTxt.length > 2) addNote(`${getAIName()}: ${curTxt}`, 'text-emerald-300');
-          // Only save explicit short user memory commands, never full AI replies
-          const lower = (curTxt || '').toLowerCase();
-          if ((lower.startsWith('মনে রাখো') || lower.startsWith('সেভ করো') || lower.startsWith('remember this')) && curTxt.length <= 140) {
-            saveVoiceMemoryLine(curTxt);
+          if (/সার্ভারে সেভ|save to server/i.test(curTxt || '')) {
+            saveToServerMemory(curTxt.slice(0, 200));
           }
         }
       };
