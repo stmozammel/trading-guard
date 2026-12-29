@@ -302,7 +302,7 @@ def dashboard():
     <body>
         <div class="container">
             <div class="nav-bar">
-                <button class="nav-btn" onclick="if (history.length > 1) { history.back(); } else { window.location.href = '/'; }">← Back</button>
+                <button class="nav-btn" onclick="if (history.length > 1) {{ history.back(); }} else {{ window.location.href = '/'; }}">← Back</button>
                 <a href="/coach" class="nav-btn" style="text-decoration:none; background:#10b981; color:#0f172a; border-color:#10b981;">🤖 Live AI Coach</a>
                 <button class="nav-btn" onclick="location.reload()">↻ Refresh</button>
             </div>
@@ -882,3 +882,4 @@ def emergency_unlock(payload: EmergencyUnlockRequest, x_admin_key: str | None = 
     STATE["override_logs"].append({"cycle_date": c_date, "reason": payload.reason, "at": at_iso})
     record_day_override(c_date, payload.reason, at_iso)
     return {"ok": True, "cycle_date": c_date, "unlocked_at": at_iso, "reason": payload.reason}
+
