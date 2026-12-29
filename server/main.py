@@ -29,8 +29,7 @@ STATE = {
         "cooldown_minutes": 10,
         "max_consecutive_losses": 2,
         "sessions": [
-            {"start": "09:00", "end": "12:00"},
-            {"start": "14:00", "end": "22:00"},
+            {"start": "00:00", "end": "23:59"},
         ],
     },
 }
@@ -288,7 +287,7 @@ def live_ai_coach():
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live AI Assistant v3 — Custom Memory & Binary Pro</title>
+  <title>Live AI — সুফিয়া v3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background: #070b14; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -325,7 +324,7 @@ def live_ai_coach():
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span id="dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
-            <h1 id="aiTitle" class="font-bold text-sm sm:text-base truncate">Live AI — Kore v3</h1>
+            <h1 id="aiTitle" class="font-bold text-sm sm:text-base truncate">Live AI — সুফিয়া v3</h1>
           </div>
           <p id="stateText" class="text-[11px] text-slate-400 truncate">অফ — Start Live চাপুন</p>
         </div>
@@ -447,7 +446,6 @@ def live_ai_coach():
     let visionStream = null, visionMode = null, frameTimer = null;
     let guardSummary = 'blocked=unknown';
     let serverMemory = [];
-    let reconnectTimer = null, manualStop = false;
     let autoSignalOn = false, autoSignalTimer = null, lastChartBase64 = null;
     let micHpFilter = null, micLpFilter = null;
 
@@ -494,22 +492,6 @@ def live_ai_coach():
       } catch (_) {}
     }
 
-    function applyAINamePreset() {
-      const sel = document.getElementById('aiNamePreset');
-      if (sel.value !== 'custom') {
-        document.getElementById('aiName').value = sel.value;
-        saveSettings();
-      }
-    }
-
-    function getAIName() {
-      return (document.getElementById('aiName').value || 'সুফিয়া').trim();
-    }
-
-    function updateTitle() {
-      document.getElementById('aiTitle').textContent = `Live AI — ${getAIName()} v3`;
-    }
-
     function addNote(txt, cls = 'text-slate-300') {
       const box = document.getElementById('notesBox');
       const d = document.createElement('div');
@@ -540,108 +522,6 @@ def live_ai_coach():
       updateTitle();
       setStatus(`সেটিংস সেভ হয়েছে।`, 'text-sky-400');
       checkGuard();
-    }
-
-    function saveMemory() {
-      const box = document.getElementById('memoryBox');
-      let lines = (box.value || '')
-        .split('\n')
-        .map(l => l.trim())
-        .filter(Boolean);
-      // Deduplicate & keep only the most recent rules so storage never bloats
-      lines = Array.from(new Set(lines)).slice(-MAX_MEMORY_LINES);
-      let mem = lines.join('\n');
-      if (mem.length > MAX_MEMORY_CHARS) {
-        mem = mem.slice(mem.length - MAX_MEMORY_CHARS);
-      }
-      box.value = mem;
-      localStorage.setItem('ai_training_memory', mem);
-      setStatus(`Memory সেভ হয়েছে (${mem.length}/${MAX_MEMORY_CHARS} chars)।`, 'text-emerald-400');
-      addNote('Memory আপডেট হয়েছে (পুরনো/অতিরিক্ত অংশ ছেঁটে ফেলা হয়েছে)।', 'text-emerald-300');
-      if (ws && ws.readyState === WebSocket.OPEN && mem) {
-        ws.send(JSON.stringify({
-          clientContent: {
-            turns: [{ role: 'user', parts: [{ text: `Remember these updated user training rules strictly: ${mem}` }] }],
-            turnComplete: true
-          }
-        }));
-      }
-    }
-
-    function clearMemory() {
-      document.getElementById('memoryBox').value = '';
-      localStorage.removeItem('ai_training_memory');
-      setStatus('Memory ক্লিয়ার করা হয়েছে।', 'text-amber-300');
-      addNote('Training Memory মুছে ফেলা হয়েছে।', 'text-amber-300');
-    }
-
-    function extractRuleFromSpeech(rawText) {
-      let txt = (rawText || '').replace(/\s+/g, ' ').trim();
-      if (!txt) return '';
-      // Strip common trigger words so only the actual rule is stored
-      txt = txt
-        .replace(/^(মনে রাখো|সেভ করো|remember this|এই নিয়মটা মনে রাখো|নোট করো)[:\s-]*/i, '')
-        .trim();
-      // Ignore long AI replies or filler noise
-      if (txt.length < 4 || txt.length > 140) return '';
-      return `- ${txt}`;
-    }
-
-    function saveVoiceMemoryLine(line) {
-      const rule = extractRuleFromSpeech(line);
-      if (!rule) return;
-      const box = document.getElementById('memoryBox');
-      const existing = box.value.trim();
-      const existingLower = existing.toLowerCase();
-      if (existingLower.includes(rule.slice(2).toLowerCase())) return;
-      box.value = existing ? `${existing}\n${rule}` : rule;
-      saveMemory();
-      addNote(`শুধু নিয়ম সেভ হয়েছে: ${rule}`, 'text-amber-300');
-    }
-
-    function addTeachNote() {
-      const inp = document.getElementById('teachLine');
-      const line = inp.value.trim();
-      if (!line) return;
-      const box = document.getElementById('memoryBox');
-      box.value = box.value.trim() ? `${box.value.trim()}\n- ${line}` : `- ${line}`;
-      inp.value = '';
-      saveMemory();
-    }
-
-    function toggleVoiceTeach() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const btn = document.getElementById('voiceTeachBtn');
-      if (!SR) {
-        setStatus('এই ব্রাউজারে Voice Teach নেই — নিচের বক্সে লিখে সেভ করুন।', 'text-amber-400');
-        return;
-      }
-      if (voiceTeachActive && voiceTeachRec) {
-        voiceTeachActive = false;
-        try { voiceTeachRec.stop(); } catch (_) {}
-        btn.textContent = '🎙️ Teach Voice';
-        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700';
-        return;
-      }
-      voiceTeachRec = new SR();
-      voiceTeachRec.lang = 'bn-BD';
-      voiceTeachRec.interimResults = false;
-      voiceTeachActive = true;
-      btn.textContent = '🔴 Saving...';
-      btn.className = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px]';
-      voiceTeachRec.onresult = (ev) => {
-        const transcript = ev.results?.[0]?.[0]?.transcript || '';
-        saveVoiceMemoryLine(transcript);
-      };
-      voiceTeachRec.onerror = () => {
-        setStatus('ভয়েস মেমোরি শোনা যায়নি, আবার চেষ্টা করুন।', 'text-amber-400');
-      };
-      voiceTeachRec.onend = () => {
-        voiceTeachActive = false;
-        btn.textContent = '🎙️ Teach Voice';
-        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700';
-      };
-      voiceTeachRec.start();
     }
 
     async function checkGuard() {
@@ -706,8 +586,8 @@ CRITICAL SPEED, ACCURACY & INTELLIGENCE RULES:
 - Reply ULTRA FAST and SHORT (1-2 crisp sentences max, zero fluff, no rambling).
 - Answer EVERY question directly and accurately based on what the user actually said—never give off-topic or random answers.
 - HONESTY RULE: If you do NOT know something, don't have enough data/chart visibility, or aren't sure, DO NOT guess or make up an answer—honestly say in Bengali: "এটা আমি নিশ্চিত না, আপনি আপডেট করে দিলে আমি শিখে নেবো।"
-- AUTOMATIC TONE & HUMOR DETECTION (No buttons needed): Automatically sense from the user's voice/words whether they are being serious about trading, joking around (ফাইজলামি/মজা), or playfully roasting. If they joke or tease, laugh lightly and reply wittily in natural Bengali; if they are serious about charts/trades, stay sharp, disciplined, and focused.
-- Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels (e.g. Upper Resistance Rejection / Lower Support Bounce / Breakout Zone) so the user can mark or draw them immediately.
+- AUTOMATIC TONE & HUMOR DETECTION: Automatically sense from the user's voice/words whether they are being serious about trading, joking around, or playfully roasting.
+- Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels.
 - Whenever the user asks for a trading signal (by voice or button), output a clear structured signal: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT, expiry/SL, key zone, confidence %.
 Active Market: ${mType} | Asset: ${mPair}.
 Guard Status: ${guardSummary}.
@@ -922,7 +802,6 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Auto-suggested S/R & Mid-zone guide lines for quick user marking
       ctx.setLineDash([6, 6]);
       ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
@@ -954,7 +833,6 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       if (micCtx.state === 'suspended') await micCtx.resume().catch(() => {});
       micSrc = micCtx.createMediaStreamSource(micStream);
 
-      // High-pass + Low-pass bandpass keeps only human voice (140Hz–3600Hz)
       micHpFilter = micCtx.createBiquadFilter();
       micHpFilter.type = 'highpass';
       micHpFilter.frequency.value = 140;
@@ -969,190 +847,10 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       micProc.onaudioprocess = (e) => {
         if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
         const ch = e.inputBuffer.getChannelData(0);
-        // Gentle noise floor check: suppress steady quiet background hiss without blocking normal speech
         let sum = 0;
         for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
         const rms = Math.sqrt(sum / ch.length);
         const sendBuf = rms < 0.008 ? new Float32Array(ch.length) : ch;
         const pcm = floatToPCM16(sendBuf);
         ws.send(JSON.stringify({
-          realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx.sampleRate)}` } }
-        }));
-      };
-      micSrc.connect(micHpFilter);
-      micHpFilter.connect(micLpFilter);
-      micLpFilter.connect(micProc);
-      micProc.connect(micCtx.destination);
-    }
-
-    function stopMic() {
-      if (micProc) { try { micProc.disconnect(); } catch (_) {} micProc = null; }
-      if (micLpFilter) { try { micLpFilter.disconnect(); } catch (_) {} micLpFilter = null; }
-      if (micHpFilter) { try { micHpFilter.disconnect(); } catch (_) {} micHpFilter = null; }
-      if (micSrc) { try { micSrc.disconnect(); } catch (_) {} micSrc = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
-    }
-
-    async function toggleVision(mode) {
-      const video = document.getElementById('previewVideo');
-      const img = document.getElementById('chartImg');
-      const ph = document.getElementById('placeholder');
-      if (visionStream && visionMode === mode) {
-        clearInterval(frameTimer); frameTimer = null;
-        visionStream.getTracks().forEach(t => t.stop());
-        visionStream = null; visionMode = null;
-        video.classList.add('hidden'); ph.classList.remove('hidden');
-        document.getElementById('screenBtn').textContent = '🖥️ Screen';
-        document.getElementById('camBtn').textContent = '📷 Camera';
-        return;
-      }
-      if (visionStream) await toggleVision(visionMode);
-      try {
-        visionStream = mode === 'screen'
-          ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
-          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        visionMode = mode;
-        img.classList.add('hidden');
-        video.srcObject = visionStream;
-        video.classList.remove('hidden'); ph.classList.add('hidden');
-        document.getElementById('screenBtn').textContent = mode === 'screen' ? '⏹ Stop Screen' : '🖥️ Screen';
-        document.getElementById('camBtn').textContent = mode === 'camera' ? '⏹ Stop Cam' : '📷 Camera';
-        visionStream.getVideoTracks()[0].onended = () => { if (visionStream) toggleVision(mode); };
-
-        const canvas = document.getElementById('snapCanvas');
-        frameTimer = setInterval(() => {
-          if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
-          canvas.width = Math.min(video.videoWidth, 800);
-          canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
-          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          const b64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
-          ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
-        }, 1400);
-      } catch (_) {
-        setStatus('মোবাইল ব্রাউজারে Screen Share ব্লক থাকে — 📸 Chart Photo বা Camera ব্যবহার করুন।', 'text-amber-400');
-      }
-    }
-
-    function uploadChartPhoto(ev) {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        const img = document.getElementById('chartImg');
-        const video = document.getElementById('previewVideo');
-        const ph = document.getElementById('placeholder');
-        video.classList.add('hidden'); ph.classList.add('hidden');
-        img.src = dataUrl; img.classList.remove('hidden');
-
-        const base64 = String(dataUrl).split(',')[1];
-        lastChartBase64 = base64;
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            clientContent: {
-              turns: [{
-                role: 'user',
-                parts: [
-                  { inlineData: { mimeType: file.type || 'image/jpeg', data: base64 } },
-                  { text: 'এই চার্টের ছবি দেখে বাইনারি/মার্কেট স্ট্রাকচার, রিজেকশন, রিস্ক এবং আমার শেখানো রুলস অনুযায়ী সংক্ষেপে বলো।' }
-                ]
-              }],
-              turnComplete: true
-            }
-          }));
-          setStatus(`চার্ট ছবি ${getAIName()}-কে পাঠানো হয়েছে।`, 'text-emerald-400');
-          addNote('চার্ট ছবি পাঠানো হয়েছে।', 'text-emerald-300');
-        } else {
-          setStatus(`ছবি লোড হয়েছে — Start Live দিলে ${getAIName()} দেখবে।`, 'text-sky-400');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function toggleLive() {
-      if (live) { manualStop = true; clearTimeout(reconnectTimer); stopLive(); return; }
-      manualStop = false;
-      const apiKey = document.getElementById('apiKey').value.trim();
-      if (!apiKey) { setStatus('আগে Gemini API Key দিন।', 'text-amber-400'); return; }
-      if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-      if (outCtx.state === 'suspended') outCtx.resume().catch(() => {});
-
-      await checkGuard();
-      const voiceName = document.getElementById('voiceSel').value || 'Kore';
-      const name = getAIName();
-      document.getElementById('stateText').textContent = 'কানেক্ট হচ্ছে...';
-
-      const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-      ws = new WebSocket(url);
-
-      ws.onopen = async () => {
-        setLiveUI(true);
-        document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
-        setStatus(`${name} (${voiceName}) কানেক্ট হয়েছে।`, 'text-emerald-400');
-        ws.send(JSON.stringify({
-          setup: {
-            model: LIVE_MODEL,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
-            },
-            outputAudioTranscription: {},
-            systemInstruction: { parts: [{ text: buildSystemPrompt() }] }
-          }
-        }));
-        try { await startMic(); } catch (e) { setStatus(`Mic error: ${e.message}`, 'text-red-400'); }
-      };
-
-      ws.onmessage = async (ev) => {
-        let raw = ev.data instanceof Blob ? await ev.data.text() : ev.data;
-        let msg; try { msg = JSON.parse(raw); } catch (_) { return; }
-        const sc = msg.serverContent;
-        if (!sc) return;
-        if (sc.interrupted) { stopAudioOut(); document.getElementById('stateText').textContent = 'শুনছে...'; }
-        const outTxt = sc.outputTranscription?.text;
-        if (outTxt) {
-          const replyEl = document.getElementById('aiReplyText');
-          replyEl.textContent = `${replyEl.textContent === 'কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।' ? '' : replyEl.textContent}${outTxt}`;
-          if (outTxt.includes('CALL') || outTxt.includes('BUY')) setSignalUI('CALL / BUY', outTxt.trim());
-          else if (outTxt.includes('PUT') || outTxt.includes('SELL')) setSignalUI('PUT / SELL', outTxt.trim());
-        }
-        for (const p of (sc.modelTurn?.parts || [])) {
-          if (p.inlineData?.mimeType?.startsWith('audio/pcm')) {
-            document.getElementById('stateText').textContent = `${getAIName()} কথা বলছে...`;
-            playPCM24k(p.inlineData.data);
-          }
-          if (p.text) {
-            document.getElementById('aiReplyText').textContent = p.text;
-            addNote(`${getAIName()}: ${p.text}`, 'text-emerald-300');
-          }
-        }
-        if (sc.turnComplete) {
-          document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
-          const curTxt = document.getElementById('aiReplyText').textContent;
-          if (curTxt && curTxt.length > 2) addNote(`${getAIName()}: ${curTxt}`, 'text-emerald-300');
-          if (/সার্ভারে সেভ|save to server/i.test(curTxt || '')) {
-            saveToServerMemory(curTxt.slice(0, 200));
-          }
-        }
-      };
-    }
-
-    function stopLive() {
-      clearInterval(frameTimer); frameTimer = null;
-      clearInterval(autoSignalTimer); autoSignalTimer = null;
-      autoSignalOn = false;
-      const sigBtn = document.getElementById('autoSigBtn');
-      if (sigBtn) {
-        sigBtn.textContent = '⚡ Auto Signal: OFF';
-        sigBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-[11px] text-white font-semibold';
-      }
-      stopMic(); stopAudioOut();
-      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
-      setLiveUI(false);
-      document.getElementById('stateText').textContent = 'অফ — Start Live চাপুন';
-    }
-  </script>
-</body>
-</html>"""
-    return HTMLResponse(content=html)
+          realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx
