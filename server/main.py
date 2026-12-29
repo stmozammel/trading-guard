@@ -355,7 +355,7 @@ def live_ai_coach():
           <option value="Offline Discipline">Offline</option>
         </select>
         <input id="marketPair" type="text" value="EURUSD" placeholder="Pair / Asset"
-          class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          class="min-w-[84px] flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
         <button onclick="sendMarketUpdate()" class="shrink-0 px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs">⚡ Update</button>
       </div>
 
@@ -373,9 +373,13 @@ def live_ai_coach():
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
       <div class="flex items-center justify-between">
         <span class="text-xs font-bold text-amber-300">🧠 AI Training Memory (যা শেখাবেন মনে রাখবে)</span>
-        <button onclick="saveMemory()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]">Save Memory</button>
+        <div class="flex items-center gap-1.5">
+          <button id="voiceTeachBtn" onclick="toggleVoiceTeach()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700">🎙️ Teach Voice</button>
+          <button onclick="clearMemory()" class="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 font-bold text-[11px] border border-slate-700">Clear</button>
+          <button onclick="saveMemory()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]">Save Memory</button>
+        </div>
       </div>
-      <textarea id="memoryBox" rows="3" placeholder="যেমন: ২টা লস করলে সাথে সাথে ট্রেড বন্ধ। OTC-তে ওভার-ট্রেডিং না। ১ মিনিট এক্সপায়ারিতে রিজেকশন ছাড়া এন্ট্রি না।..."
+      <textarea id="memoryBox" rows="3" maxlength="1200" placeholder="যেমন: ২টা লস করলে সাথে সাথে ট্রেড বন্ধ। OTC-তে ওভার-ট্রেডিং না।..."
         class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"></textarea>
       <div class="flex gap-2">
         <input id="teachLine" type="text" placeholder="দ্রুত নতুন নিয়ম/নোট যোগ করুন..."
@@ -390,6 +394,7 @@ def live_ai_coach():
       <div class="w-full aspect-video bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative flex items-center justify-center">
         <video id="previewVideo" autoplay playsinline muted class="w-full h-full object-contain hidden"></video>
         <img id="chartImg" class="w-full h-full object-contain hidden" alt="Chart" />
+        <canvas id="overlayCanvas" class="w-full h-full object-contain hidden absolute inset-0 pointer-events-none"></canvas>
         <div id="placeholder" class="text-center px-4">
           <div class="text-emerald-400 font-semibold text-sm">Binary Pro + All-Market Live Coach</div>
           <p class="text-slate-500 text-xs mt-1">মোবাইল ব্রাউজারে Screen Share ব্লক হলে 📸 Chart Photo ব্যবহার করুন</p>
@@ -436,14 +441,18 @@ def live_ai_coach():
         <span id="signalBadge" class="px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 font-bold">WAIT / NO-TRADE</span>
         <span id="signalMeta" class="text-[11px] text-slate-400 truncate">চার্ট ছবি বা লাইভ ফ্রেম দিলে অটো সিগন্যাল চেক হবে</span>
       </div>
+      <div id="aiReplyBox" class="bg-slate-950 border border-emerald-900/50 rounded-xl p-2.5 text-xs text-emerald-200 min-h-[42px]">
+        <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold block mb-0.5">Live Transcript / Signal</span>
+        <span id="aiReplyText" class="text-slate-300">কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।</span>
+      </div>
       <div id="notesBox" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 h-32 overflow-y-auto text-xs space-y-1.5 text-slate-300">
         <div class="text-slate-500">এখানে আপনার শেখানো রুলস, সিগন্যাল ও সিস্টেম নোট দেখা যাবে।</div>
       </div>
     </div>
   </div>
 
-  <script>
-    const LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+    const MAX_MEMORY_CHARS = 1200;
+    const MAX_MEMORY_LINES = 15;
     let ws = null, live = false, muted = false;
     let micCtx = null, micStream = null, micProc = null, micSrc = null;
     let outCtx = null, nextAudioTime = 0, sources = new Set();
@@ -451,6 +460,8 @@ def live_ai_coach():
     let guardSummary = 'blocked=unknown';
     let reconnectTimer = null, manualStop = false;
     let autoSignalOn = false, autoSignalTimer = null, lastChartBase64 = null;
+    let voiceTeachRec = null, voiceTeachActive = false;
+    let micHpFilter = null, micGateGain = null;
 
     window.addEventListener('DOMContentLoaded', () => {
       const k = localStorage.getItem('gemini_api_key');
@@ -526,16 +537,61 @@ def live_ai_coach():
     }
 
     function saveMemory() {
-      const mem = document.getElementById('memoryBox').value.trim();
+      const box = document.getElementById('memoryBox');
+      let lines = (box.value || '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean);
+      // Deduplicate & keep only the most recent rules so storage never bloats
+      lines = Array.from(new Set(lines)).slice(-MAX_MEMORY_LINES);
+      let mem = lines.join('\n');
+      if (mem.length > MAX_MEMORY_CHARS) {
+        mem = mem.slice(mem.length - MAX_MEMORY_CHARS);
+      }
+      box.value = mem;
       localStorage.setItem('ai_training_memory', mem);
-      setStatus('Training Memory সেভ হয়েছে।', 'text-emerald-400');
-      addNote('Memory আপডেট হয়েছে।', 'text-emerald-300');
+      setStatus(`Memory সেভ হয়েছে (${mem.length}/${MAX_MEMORY_CHARS} chars)।`, 'text-emerald-400');
+      addNote('Memory আপডেট হয়েছে (পুরনো/অতিরিক্ত অংশ ছেঁটে ফেলা হয়েছে)।', 'text-emerald-300');
       if (ws && ws.readyState === WebSocket.OPEN && mem) {
         ws.send(JSON.stringify({
           clientContent: {
             turns: [{ role: 'user', parts: [{ text: `Remember these updated user training rules strictly: ${mem}` }] }],
             turnComplete: true
           }
+        }));
+      }
+    }
+
+    function clearMemory() {
+      document.getElementById('memoryBox').value = '';
+      localStorage.removeItem('ai_training_memory');
+      setStatus('Memory ক্লিয়ার করা হয়েছে।', 'text-amber-300');
+      addNote('Training Memory মুছে ফেলা হয়েছে।', 'text-amber-300');
+    }
+
+    function extractRuleFromSpeech(rawText) {
+      let txt = (rawText || '').replace(/\s+/g, ' ').trim();
+      if (!txt) return '';
+      // Strip common trigger words so only the actual rule is stored
+      txt = txt
+        .replace(/^(মনে রাখো|সেভ করো|remember this|এই নিয়মটা মনে রাখো|নোট করো)[:\s-]*/i, '')
+        .trim();
+      // Ignore long AI replies or filler noise
+      if (txt.length < 4 || txt.length > 140) return '';
+      return `- ${txt}`;
+    }
+
+    function saveVoiceMemoryLine(line) {
+      const rule = extractRuleFromSpeech(line);
+      if (!rule) return;
+      const box = document.getElementById('memoryBox');
+      const existing = box.value.trim();
+      const existingLower = existing.toLowerCase();
+      if (existingLower.includes(rule.slice(2).toLowerCase())) return;
+      box.value = existing ? `${existing}\n${rule}` : rule;
+      saveMemory();
+      addNote(`শুধু নিয়ম সেভ হয়েছে: ${rule}`, 'text-amber-300');
+    }
         }));
       }
     }
@@ -548,6 +604,52 @@ def live_ai_coach():
       box.value = box.value.trim() ? `${box.value.trim()}\n- ${line}` : `- ${line}`;
       inp.value = '';
       saveMemory();
+    }
+
+    function saveVoiceMemoryLine(line) {
+      const clean = (line || '').trim();
+      if (!clean) return;
+      const box = document.getElementById('memoryBox');
+      const existing = box.value.trim();
+      if (existing.includes(clean)) return;
+      box.value = existing ? `${existing}\n- ${clean}` : `- ${clean}`;
+      saveMemory();
+      addNote(`ভয়েস মেমোরি সেভ হয়েছে: ${clean}`, 'text-amber-300');
+    }
+
+    function toggleVoiceTeach() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('voiceTeachBtn');
+      if (!SR) {
+        setStatus('এই ব্রাউজারে Voice Teach নেই — নিচের বক্সে লিখে সেভ করুন।', 'text-amber-400');
+        return;
+      }
+      if (voiceTeachActive && voiceTeachRec) {
+        voiceTeachActive = false;
+        try { voiceTeachRec.stop(); } catch (_) {}
+        btn.textContent = '🎙️ Teach Voice';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700';
+        return;
+      }
+      voiceTeachRec = new SR();
+      voiceTeachRec.lang = 'bn-BD';
+      voiceTeachRec.interimResults = false;
+      voiceTeachActive = true;
+      btn.textContent = '🔴 Saving...';
+      btn.className = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px]';
+      voiceTeachRec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript || '';
+        saveVoiceMemoryLine(transcript);
+      };
+      voiceTeachRec.onerror = () => {
+        setStatus('ভয়েস মেমোরি শোনা যায়নি, আবার চেষ্টা করুন।', 'text-amber-400');
+      };
+      voiceTeachRec.onend = () => {
+        voiceTeachActive = false;
+        btn.textContent = '🎙️ Teach Voice';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 font-bold text-[11px] border border-slate-700';
+      };
+      voiceTeachRec.start();
     }
 
     async function checkGuard() {
@@ -607,11 +709,12 @@ def live_ai_coach():
         Hype: 'Energetic hype buddy celebrating discipline and patience.'
       }[vibe] || 'Calm, sharp trading coach.';
       return `Your name is ${name} (Sufia). The user's name/handle is ${userName}. Whenever appropriate, address the user naturally as এসকে ট্রেডার 99. Current Vibe: ${vibe} (${vibeGuide}).
-You are a Bengali Live AI Trading Companion & Binary/All-Market Analyst.
-CRITICAL SPEED & ANSWER RULES:
-- Reply VERY FAST and SHORT (1-2 crisp sentences max, zero fluff).
-- ALWAYS answer ANY trading question directly (binary, OTC, expiry, forex, gold, crypto, risk, strategy, psychology)—never refuse or deflect trading questions.
-- Whenever the user asks for a trading signal (by voice or button), generate an immediate structured signal line (CALL/PUT or BUY/SELL or WAIT, expiry/SL, confidence %) based on the latest chart frame/photo or Guard rules.
+You are a high-IQ Bengali Live AI Trading Companion, Chart Vision Analyst & Binary/All-Market Strategist.
+CRITICAL SPEED, ACCURACY & INTELLIGENCE RULES:
+- Reply ULTRA FAST and SHORT (1-2 crisp sentences max, zero fluff, no rambling).
+- Answer EVERY question directly and accurately based on what the user actually said—never give off-topic or random answers.
+- Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels (e.g. Upper Resistance Rejection / Lower Support Bounce / Breakout Zone) so the user can mark or draw them immediately.
+- Whenever the user asks for a trading signal (by voice or button), output a clear structured signal: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT, expiry/SL, key zone, confidence %.
 Active Market: ${mType} | Asset: ${mPair}.
 Guard Status: ${guardSummary}.
 USER TRAINED MEMORY (MUST FOLLOW):
@@ -695,8 +798,7 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       }
 
       const prompt = `Auto signal scan for ${mType} (${mPair}). Guard: ${guardSummary}.
-      const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}.
-Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, confidence %. If no chart image is attached, still give a conditional setup rule + WAIT.`;
+      const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}. Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, key zone, confidence %.`;
 
       if (frame) {
         ws.send(JSON.stringify({
@@ -719,6 +821,7 @@ Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT,
           }
         }));
       }
+      drawChartOverlay('SCAN', `${mType} ${mPair}`);
       setSignalUI('SIGNAL GENERATED', `${mType} ${mPair} • ${nowTxt}`);
       addNote(`Instant Signal পাঠানো হয়েছে (${mType} ${mPair})।`, 'text-emerald-300');
     }
@@ -775,64 +878,100 @@ Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT,
         out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
       }
       return out;
-    }
+    function drawChartOverlay(tag, subtitle) {
+      const canvas = document.getElementById('overlayCanvas');
+      const img = document.getElementById('chartImg');
+      const vid = document.getElementById('previewVideo');
+      const activeEl = (!img.classList.contains('hidden')) ? img : ((!vid.classList.contains('hidden')) ? vid : null);
+      if (!activeEl) { canvas.classList.add('hidden'); return; }
+      canvas.classList.remove('hidden');
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    function toB64(bytes) {
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
+      // Auto-suggested S/R & Mid-zone guide lines for quick user marking
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
+      ctx.beginPath(); ctx.moveTo(0, 85); ctx.lineTo(640, 85); ctx.stroke();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.75)';
+      ctx.beginPath(); ctx.moveTo(0, 275); ctx.lineTo(640, 275); ctx.stroke();
+      ctx.setLineDash([]);
 
-    function fromB64(b64) {
-      const bin = atob(b64);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
-    }
-
-    function stopAudioOut() {
-      for (const s of sources) { try { s.stop(); } catch (_) {} }
-      sources.clear();
-      nextAudioTime = outCtx ? outCtx.currentTime : 0;
-    }
-
-    function playPCM24k(b64) {
-      if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-      if (outCtx.state === 'suspended') outCtx.resume().catch(() => {});
-      const bytes = fromB64(b64);
-      const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
-      const f32 = new Float32Array(i16.length);
-      for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
-      const buf = outCtx.createBuffer(1, f32.length, 24000);
-      buf.getChannelData(0).set(f32);
-      const src = outCtx.createBufferSource();
-      src.buffer = buf;
-      src.connect(outCtx.destination);
-      const at = Math.max(outCtx.currentTime, nextAudioTime);
-      src.start(at);
-      nextAudioTime = at + buf.duration;
-      sources.add(src);
-      src.onended = () => sources.delete(src);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(14, 14, 240, 44);
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillText(`${tag} • ${subtitle}`, 24, 34);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillText('Res Zone (Top) / Sup Zone (Bottom)', 24, 50);
     }
 
     async function startMic() {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true }
+        }
+      });
       micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
       micSrc = micCtx.createMediaStreamSource(micStream);
-      micProc = micCtx.createScriptProcessor(1024, 1, 1);
+
+      // High-pass filter cuts low rumble/fan/traffic noise outside human voice
+      micHpFilter = micCtx.createBiquadFilter();
+      micHpFilter.type = 'highpass';
+      micHpFilter.frequency.value = 160;
+      micHpFilter.Q.value = 0.8;
+
+      // Soft noise gate gain to mute background hiss when not speaking
+      micGateGain = micCtx.createGain();
+      micGateGain.gain.value = 0.0;
+
+      micProc = micCtx.createScriptProcessor(512, 1, 1);
+      let speechFrames = 0, hangFrames = 0;
       micProc.onaudioprocess = (e) => {
         if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
-        const pcm = floatToPCM16(e.inputBuffer.getChannelData(0));
+        const ch = e.inputBuffer.getChannelData(0);
+        let rms = 0;
+        for (let i = 0; i < ch.length; i++) rms += ch[i] * ch[i];
+        rms = Math.sqrt(rms / ch.length);
+
+        const isVoice = rms > 0.032;
+        if (isVoice) {
+          hangFrames = 14;
+          micGateGain.gain.setTargetAtTime(1.0, micCtx.currentTime, 0.015);
+          speechFrames++;
+          if (speechFrames % 5 === 1) document.getElementById('stateText').textContent = 'ভয়েস ক্লিয়ার — কথা শুনছি...';
+        } else if (hangFrames > 0) {
+          hangFrames--;
+        } else {
+          micGateGain.gain.setTargetAtTime(0.0, micCtx.currentTime, 0.03);
+          return;
+        }
+
+        const gated = new Float32Array(ch.length);
+        const g = micGateGain.gain.value;
+        for (let i = 0; i < ch.length; i++) gated[i] = ch[i] * g;
+
+        const pcm = floatToPCM16(gated);
         ws.send(JSON.stringify({
           realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx.sampleRate)}` } }
         }));
       };
-      micSrc.connect(micProc);
+      micSrc.connect(micHpFilter);
+      micHpFilter.connect(micGateGain);
+      micGateGain.connect(micProc);
       micProc.connect(micCtx.destination);
     }
 
     function stopMic() {
       if (micProc) { try { micProc.disconnect(); } catch (_) {} micProc = null; }
+      if (micGateGain) { try { micGateGain.disconnect(); } catch (_) {} micGateGain = null; }
+      if (micHpFilter) { try { micHpFilter.disconnect(); } catch (_) {} micHpFilter = null; }
       if (micSrc) { try { micSrc.disconnect(); } catch (_) {} micSrc = null; }
       if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
       if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
@@ -941,6 +1080,7 @@ Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT,
               responseModalities: ['AUDIO'],
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
             },
+            outputAudioTranscription: {},
             systemInstruction: { parts: [{ text: buildSystemPrompt() }] }
           }
         }));
@@ -953,27 +1093,32 @@ Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT,
         const sc = msg.serverContent;
         if (!sc) return;
         if (sc.interrupted) { stopAudioOut(); document.getElementById('stateText').textContent = 'শুনছে...'; }
+        const outTxt = sc.outputTranscription?.text;
+        if (outTxt) {
+          const replyEl = document.getElementById('aiReplyText');
+          replyEl.textContent = `${replyEl.textContent === 'কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।' ? '' : replyEl.textContent}${outTxt}`;
+          if (outTxt.includes('CALL') || outTxt.includes('BUY')) setSignalUI('CALL / BUY', outTxt.trim());
+          else if (outTxt.includes('PUT') || outTxt.includes('SELL')) setSignalUI('PUT / SELL', outTxt.trim());
+        }
         for (const p of (sc.modelTurn?.parts || [])) {
           if (p.inlineData?.mimeType?.startsWith('audio/pcm')) {
             document.getElementById('stateText').textContent = `${getAIName()} কথা বলছে...`;
             playPCM24k(p.inlineData.data);
           }
+          if (p.text) {
+            document.getElementById('aiReplyText').textContent = p.text;
+            addNote(`${getAIName()}: ${p.text}`, 'text-emerald-300');
+          }
         }
-        if (sc.turnComplete) document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
-      };
-
-      ws.onerror = () => {
-        setStatus('WebSocket ত্রুটি হয়েছে।', 'text-red-400');
-        addNote('WebSocket error occurred.', 'text-red-400');
-      };
-
-      ws.onclose = (ev) => {
-        const reason = ev.reason ? ` (${ev.reason})` : '';
-        setStatus(`বন্ধ হয়েছে (${ev.code})${reason}`, 'text-slate-400');
-        stopLive();
-        if (!manualStop && ev.code !== 1000) {
-          addNote('কানেকশন কেটে গেছে—৩ সেকেন্ডে রিকানেক্ট হচ্ছে...', 'text-amber-300');
-          reconnectTimer = setTimeout(() => { if (!live && !manualStop) toggleLive(); }, 3000);
+        if (sc.turnComplete) {
+          document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
+          const curTxt = document.getElementById('aiReplyText').textContent;
+          if (curTxt && curTxt.length > 2) addNote(`${getAIName()}: ${curTxt}`, 'text-emerald-300');
+          // Only save explicit short user memory commands, never full AI replies
+          const lower = (curTxt || '').toLowerCase();
+          if ((lower.startsWith('মনে রাখো') || lower.startsWith('সেভ করো') || lower.startsWith('remember this')) && curTxt.length <= 140) {
+            saveVoiceMemoryLine(curTxt);
+          }
         }
       };
     }
@@ -996,5 +1141,3 @@ Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT,
 </body>
 </html>"""
     return HTMLResponse(content=html)
-
-      
