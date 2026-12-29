@@ -572,12 +572,10 @@ def live_ai_coach():
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
     .live-glow { animation: pulseRing 1.8s infinite; }
-    /* বাম পাশের ফ্লোটিং অ্যাসিস্ট্যান্ট বাবল */
     #leftDockBubble {
       position: fixed; left: 0; top: 42%; transform: translateY(-50%); z-index: 60;
       border-top-right-radius: 9999px; border-bottom-right-radius: 9999px;
     }
-    /* বাম পাশের স্লাইড-আউট প্যানেল */
     #leftDockDrawer {
       position: fixed; left: 0; top: 0; bottom: 0; width: min(92vw, 390px); z-index: 70;
       transform: translateX(-102%); transition: transform 0.25s ease;
@@ -586,7 +584,6 @@ def live_ai_coach():
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center p-4 pl-14 sm:pl-16">
-  <!-- বাম পাশের সবসময় দৃশ্যমান শর্টকাট বাটন -->
   <button id="leftDockBubble" onclick="toggleDrawer(true)"
     class="px-3 py-3.5 bg-emerald-500 text-slate-950 font-bold shadow-xl border border-emerald-300/60 flex flex-col items-center gap-1"
     title="AI Assistant খুলুন">
@@ -594,7 +591,6 @@ def live_ai_coach():
     <span class="text-[11px] leading-none">AI</span>
   </button>
 
-  <!-- বাম পাশের স্লাইড-আউট লাইভ প্যানেল -->
   <aside id="leftDockDrawer" class="bg-slate-950/95 border-r border-slate-800 p-4 flex flex-col gap-3 shadow-2xl backdrop-blur">
     <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
       <div class="flex items-center gap-2">
@@ -626,7 +622,6 @@ def live_ai_coach():
   </aside>
 
   <div class="w-full max-w-xl flex flex-col gap-4">
-    <!-- Top Bar -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-2">
       <div>
         <div class="flex items-center gap-2">
@@ -641,26 +636,28 @@ def live_ai_coach():
       </div>
     </div>
 
-    <!-- API Key + Server -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5">
-      <div class="flex gap-2">
+      <div class="flex flex-col sm:flex-row gap-2">
         <input id="apiKey" type="password" placeholder="Gemini API Key"
-          class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400" />
-        <select id="voiceSelect" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
-          <option value="Kore" selected>Voice: Kore (Female)</option>
+          class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400" />
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm shrink-0">Save</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input id="serverUrl" type="text" value=""
+          class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-sky-400" />
+        <select id="voiceSelect" onchange="saveSettings()"
+          class="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+          <option value="Kore" selected>Voice: Kore (Soft Female)</option>
           <option value="Aoede">Voice: Aoede (Female)</option>
           <option value="Leda">Voice: Leda (Female)</option>
+          <option value="Puck">Voice: Puck (Male)</option>
         </select>
-        <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm">Save</button>
       </div>
-      <input id="serverUrl" type="text" value=""
-        class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-sky-400" />
       <p id="notice" class="text-[11px] text-amber-300/90">
         নোট: ব্রাউজার নিরাপত্তার কারণে পুরো ফোনের সব অ্যাপের এক্সেস সম্ভব নয়; শুধু Screen/Camera ও Mic শেয়ার করলে AI দেখবে ও শুনবে। (HTTPS/Localhost ছাড়া Mic ব্লক হতে পারে।)
       </p>
     </div>
 
-    <!-- Main Assistant Stage -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center gap-4">
       <div class="w-full aspect-video bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative flex items-center justify-center">
         <video id="previewVideo" autoplay playsinline muted class="w-full h-full object-contain hidden"></video>
@@ -690,7 +687,6 @@ def live_ai_coach():
         </button>
       </div>
     </div>
-
   </div>
 
   <script>
@@ -704,10 +700,10 @@ def live_ai_coach():
     window.addEventListener('DOMContentLoaded', () => {
       const k = localStorage.getItem('gemini_api_key');
       const u = localStorage.getItem('dd_server_url') || window.location.origin;
-      const v = localStorage.getItem('gemini_voice_name') || 'Kore';
+      const v = localStorage.getItem('dd_coach_voice') || 'Kore';
       if (k) document.getElementById('apiKey').value = k;
-      document.getElementById('voiceSelect').value = v;
       document.getElementById('serverUrl').value = u;
+      document.getElementById('voiceSelect').value = v;
       checkGuard();
     });
 
@@ -715,25 +711,15 @@ def live_ai_coach():
       document.getElementById('leftDockDrawer').classList.toggle('open', open);
     }
 
-    function clearLogs() {
-      document.getElementById('logs').innerHTML = '';
-      document.getElementById('drawerLogs').innerHTML = '';
-    }
-
     function saveSettings() {
       localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
       localStorage.setItem('dd_server_url', (document.getElementById('serverUrl').value.trim() || window.location.origin).replace(/\/$/, ''));
-    function clearLogs() {}
-
-    function saveSettings() {
-      localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
-      localStorage.setItem('gemini_voice_name', document.getElementById('voiceSelect').value);
-      localStorage.setItem('dd_server_url', (document.getElementById('serverUrl').value.trim() || window.location.origin).replace(/\/$/, ''));
+      localStorage.setItem('dd_coach_voice', document.getElementById('voiceSelect').value);
       setStateText('সেটিংস সেভ হয়েছে।');
       checkGuard();
     }
 
-    function log(who, msg, cls = 'text-slate-300') {
+    function log(who, msg) {
       if (who === 'Error' || who === 'Mic' || who === 'Vision') {
         setStateText(`${who}: ${msg}`);
       }
@@ -904,14 +890,15 @@ def live_ai_coach():
           ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
         }, 1800);
       } catch (err) {
-        log('Vision', mode === 'screen' ? 'এই ফোনের ব্রাউজারে Screen Share সাপোর্ট করছে না (Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।', 'text-amber-400');
+        log('Vision', mode === 'screen' ? 'এই ফোনের ব্রাউজারে Screen Share সাপোর্ট করছে না (Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।');
       }
     }
 
     async function toggleLive() {
       if (live) { stopLive(); return; }
       const apiKey = document.getElementById('apiKey').value.trim();
-      if (!apiKey) { log('System', 'আগে Gemini API Key দিন ও Save চাপুন।', 'text-amber-400'); return; }
+      const voiceName = document.getElementById('voiceSelect').value || 'Kore';
+      if (!apiKey) { setStateText('আগে Gemini API Key দিন ও Save চাপুন।'); return; }
       await checkGuard();
       setStateText('কানেক্ট হচ্ছে...');
 
@@ -919,7 +906,7 @@ def live_ai_coach():
       ws = new WebSocket(url);
 
       const binaryDisciplineInstruction = [
-        'You are an always-on Bengali Live AI Binary Trading Coach with deep market knowledge.',
+        'You are an always-on Bengali Live AI Binary Trading Coach with a calm, polite female voice persona and deep market knowledge.',
         'Core Binary Trading Discipline (MUST enforce):',
         '1. Never encourage revenge trading, martingale/doubling down after losses, or over-trading.',
         '2. Respect daily loss cap, profit lock, cooldown timers, and session/expiry discipline.',
@@ -931,15 +918,13 @@ def live_ai_coach():
 
       ws.onopen = async () => {
         setLiveUI(true);
-        setStateText('লাইভ অন — সরাসরি কথা বলুন');
-        log('System', 'Live WebSocket চালু হয়েছে।', 'text-emerald-400');
-        const selectedVoice = document.getElementById('voiceSelect')?.value || 'Kore';
+        setStateText(`লাইভ অন (${voiceName}) — সরাসরি কথা বলুন`);
         ws.send(JSON.stringify({
           setup: {
             model: LIVE_MODEL,
             generationConfig: {
               responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: selectedVoice } } }
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
             },
             systemInstruction: {
               parts: [{ text: binaryDisciplineInstruction }]
@@ -948,9 +933,8 @@ def live_ai_coach():
         }));
         try {
           await startMic();
-          log('Mic', 'মাইক্রোফোন চালু হয়েছে — কথা বলুন।', 'text-emerald-300');
         } catch (e) {
-          log('Mic', 'মাইক্রোফোন চালু করা যায়নি: ' + e.message, 'text-red-400');
+          log('Mic', 'মাইক্রোফোন চালু করা যায়নি: ' + e.message);
         }
       };
 
@@ -965,14 +949,13 @@ def live_ai_coach():
             setStateText('AI কথা বলছে...');
             playPCM24k(p.inlineData.data);
           }
-          if (p.text) log('AI', p.text, 'text-emerald-300');
         }
         if (sc.turnComplete) setStateText('লাইভ অন — কথা বলুন');
       };
 
-      ws.onerror = () => log('Error', 'WebSocket ত্রুটি হয়েছে (API Key/নেটওয়ার্ক চেক করুন)।', 'text-red-400');
+      ws.onerror = () => log('Error', 'WebSocket ত্রুটি হয়েছে (API Key/নেটওয়ার্ক চেক করুন)।');
       ws.onclose = (ev) => {
-        log('System', `সংযোগ বন্ধ হয়েছে (code ${ev.code})`, 'text-slate-400');
+        setStateText(`সংযোগ বন্ধ হয়েছে (code ${ev.code})`);
         stopLive();
       };
     }
@@ -1058,4 +1041,3 @@ def emergency_unlock(payload: EmergencyUnlockRequest, x_admin_key: str | None = 
     STATE["override_logs"].append({"cycle_date": c_date, "reason": payload.reason, "at": at_iso})
     record_day_override(c_date, payload.reason, at_iso)
     return {"ok": True, "cycle_date": c_date, "unlocked_at": at_iso, "reason": payload.reason}
-
