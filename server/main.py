@@ -774,6 +774,7 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
 
     function playPCM24k(b64) {
       if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      if (outCtx.state === 'suspended') outCtx.resume().catch(() => {});
       const bytes = fromB64(b64);
       const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
       const f32 = new Float32Array(i16.length);
@@ -783,7 +784,8 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       const src = outCtx.createBufferSource();
       src.buffer = buf;
       src.connect(outCtx.destination);
-      const at = Math.max(outCtx.currentTime, nextAudioTime);
+      const now = outCtx.currentTime;
+      const at = (!nextAudioTime || nextAudioTime < now) ? now + 0.02 : nextAudioTime;
       src.start(at);
       nextAudioTime = at + buf.duration;
       sources.add(src);
@@ -971,7 +973,7 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
             model: LIVE_MODEL,
             generationConfig: {
               responseModalities: ['AUDIO'],
-              maxOutputTokens: 120,
+              maxOutputTokens: 320,
               temperature: 0.4,
               thinkingConfig: { thinkingBudget: 0 },
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
