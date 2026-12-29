@@ -1,5 +1,5 @@
 
-@app.get("/coach", ...) response_class=HTMLResponse)
+@app.get("/coach", response_class=HTMLResponse)
 def live_ai_coach():
     html = r"""<!DOCTYPE html>
 <html lang="bn">
