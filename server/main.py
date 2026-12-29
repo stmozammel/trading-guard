@@ -853,4 +853,191 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
         const sendBuf = rms < 0.008 ? new Float32Array(ch.length) : ch;
         const pcm = floatToPCM16(sendBuf);
         ws.send(JSON.stringify({
-          realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx
+          realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx.sampleRate)}` } }
+        }));
+      };
+      micSrc.connect(micHpFilter);
+      micHpFilter.connect(micLpFilter);
+      micLpFilter.connect(micProc);
+      micProc.connect(micCtx.destination);
+    }
+
+    function stopMic() {
+      if (micProc) { try { micProc.disconnect(); } catch (_) {} micProc = null; }
+      if (micLpFilter) { try { micLpFilter.disconnect(); } catch (_) {} micLpFilter = null; }
+      if (micHpFilter) { try { micHpFilter.disconnect(); } catch (_) {} micHpFilter = null; }
+      if (micSrc) { try { micSrc.disconnect(); } catch (_) {} micSrc = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
+    }
+
+    async function toggleVision(mode) {
+      const video = document.getElementById('previewVideo');
+      const img = document.getElementById('chartImg');
+      const ph = document.getElementById('placeholder');
+      if (visionStream && visionMode === mode) {
+        clearInterval(frameTimer); frameTimer = null;
+        visionStream.getTracks().forEach(t => t.stop());
+        visionStream = null; visionMode = null;
+        video.classList.add('hidden'); ph.classList.remove('hidden');
+        document.getElementById('screenBtn').textContent = '🖥️ Screen';
+        document.getElementById('camBtn').textContent = '📷 Camera';
+        return;
+      }
+      if (visionStream) await toggleVision(visionMode);
+      try {
+        visionStream = mode === 'screen'
+          ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        visionMode = mode;
+        img.classList.add('hidden');
+        video.srcObject = visionStream;
+        video.classList.remove('hidden'); ph.classList.add('hidden');
+        document.getElementById('screenBtn').textContent = mode === 'screen' ? '⏹ Stop Screen' : '🖥️ Screen';
+        document.getElementById('camBtn').textContent = mode === 'camera' ? '⏹ Stop Cam' : '📷 Camera';
+        visionStream.getVideoTracks()[0].onended = () => { if (visionStream) toggleVision(mode); };
+
+        const canvas = document.getElementById('snapCanvas');
+        frameTimer = setInterval(() => {
+          if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
+          canvas.width = Math.min(video.videoWidth, 800);
+          canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          const b64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
+          ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
+        }, 1400);
+      } catch (_) {
+        setStatus('মোবাইল ব্রাউজারে Screen Share ব্লক থাকে — 📸 Chart Photo বা Camera ব্যবহার করুন।', 'text-amber-400');
+      }
+    }
+
+    function uploadChartPhoto(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const img = document.getElementById('chartImg');
+        const video = document.getElementById('previewVideo');
+        const ph = document.getElementById('placeholder');
+        video.classList.add('hidden'); ph.classList.add('hidden');
+        img.src = dataUrl; img.classList.remove('hidden');
+
+        const base64 = String(dataUrl).split(',')[1];
+        lastChartBase64 = base64;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{
+                role: 'user',
+                parts: [
+                  { inlineData: { mimeType: file.type || 'image/jpeg', data: base64 } },
+                  { text: 'এই চার্টের ছবি দেখে বাইনারি/মার্কেট স্ট্রাকচার, রিজেকশন, রিস্ক এবং আমার শেখানো রুলস অনুযায়ী সংক্ষেপে বলো।' }
+                ]
+              }],
+              turnComplete: true
+            }
+          }));
+          setStatus(`চার্ট ছবি ${getAIName()}-কে পাঠানো হয়েছে।`, 'text-emerald-400');
+          addNote('চার্ট ছবি পাঠানো হয়েছে।', 'text-emerald-300');
+        } else {
+          setStatus(`ছবি লোড হয়েছে — Start Live দিলে ${getAIName()} দেখবে।`, 'text-sky-400');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function toggleLive() {
+      if (live) { stopLive(); return; }
+      const apiKey = document.getElementById('apiKey').value.trim();
+      if (!apiKey) { setStatus('আগে Gemini API Key দিন।', 'text-amber-400'); return; }
+      if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      if (outCtx.state === 'suspended') outCtx.resume().catch(() => {});
+
+      await checkGuard();
+      const voiceName = document.getElementById('voiceSel').value || 'Kore';
+      const name = getAIName();
+      document.getElementById('stateText').textContent = 'কানেক্ট হচ্ছে...';
+
+      const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      ws = new WebSocket(url);
+
+      ws.onopen = async () => {
+        setLiveUI(true);
+        document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
+        setStatus(`${name} (${voiceName}) কানেক্ট হয়েছে।`, 'text-emerald-400');
+        ws.send(JSON.stringify({
+          setup: {
+            model: LIVE_MODEL,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+            },
+            outputAudioTranscription: {},
+            systemInstruction: { parts: [{ text: buildSystemPrompt() }] }
+          }
+        }));
+        try { await startMic(); } catch (e) { setStatus(`Mic error: ${e.message}`, 'text-red-400'); }
+      };
+
+      ws.onmessage = async (ev) => {
+        let raw = ev.data instanceof Blob ? await ev.data.text() : ev.data;
+        let msg; try { msg = JSON.parse(raw); } catch (_) { return; }
+        const sc = msg.serverContent;
+        if (!sc) return;
+        if (sc.interrupted) { stopAudioOut(); document.getElementById('stateText').textContent = 'শুনছে...'; }
+        const outTxt = sc.outputTranscription?.text;
+        if (outTxt) {
+          const replyEl = document.getElementById('aiReplyText');
+          replyEl.textContent = `${replyEl.textContent === 'কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।' ? '' : replyEl.textContent}${outTxt}`;
+          if (outTxt.includes('CALL') || outTxt.includes('BUY')) setSignalUI('CALL / BUY', outTxt.trim());
+          else if (outTxt.includes('PUT') || outTxt.includes('SELL')) setSignalUI('PUT / SELL', outTxt.trim());
+        }
+        for (const p of (sc.modelTurn?.parts || [])) {
+          if (p.inlineData?.mimeType?.startsWith('audio/pcm')) {
+            document.getElementById('stateText').textContent = `${getAIName()} কথা বলছে...`;
+            playPCM24k(p.inlineData.data);
+          }
+          if (p.text) {
+            document.getElementById('aiReplyText').textContent = p.text;
+            addNote(`${getAIName()}: ${p.text}`, 'text-emerald-300');
+          }
+        }
+        if (sc.turnComplete) {
+          document.getElementById('stateText').textContent = 'লাইভ অন — কথা বলুন';
+          const curTxt = document.getElementById('aiReplyText').textContent;
+          if (curTxt && curTxt.length > 2) addNote(`${getAIName()}: ${curTxt}`, 'text-emerald-300');
+          if (/সার্ভারে সেভ|save to server/i.test(curTxt || '')) {
+            saveToServerMemory(curTxt.slice(0, 200));
+          }
+        }
+      };
+
+      ws.onerror = () => {
+        setStatus('WebSocket ত্রুটি হয়েছে — API Key ও ইন্টারনেট চেক করুন।', 'text-red-400');
+      };
+
+      ws.onclose = (ev) => {
+        setStatus(`সেশন বন্ধ হয়েছে (code: ${ev.code})।`, 'text-amber-400');
+        stopLive();
+      };
+    }
+
+    function stopLive() {
+      clearInterval(frameTimer); frameTimer = null;
+      clearInterval(autoSignalTimer); autoSignalTimer = null;
+      autoSignalOn = false;
+      const sigBtn = document.getElementById('autoSigBtn');
+      if (sigBtn) {
+        sigBtn.textContent = '⚡ Auto Signal: OFF';
+        sigBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-[11px] text-white font-semibold';
+      }
+      stopMic(); stopAudioOut();
+      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+      setLiveUI(false);
+      document.getElementById('stateText').textContent = 'অফ — Start Live চাপুন';
+    }
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(content=html)
