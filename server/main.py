@@ -333,18 +333,6 @@ def live_ai_coach():
       <span id="guardPill" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Guard: ...</span>
     </div>
 
-    <!-- API Key + AI Name + Voice -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
-      <div class="flex gap-2">
-        <input id="apiKey" type="password" placeholder="Gemini API Key"
-          class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400" />
-        <select id="aiNamePreset" onchange="applyAINamePreset()"
-          class="w-24 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-emerald-300">
-          <option value="সুফিয়া" selected>সুফিয়া</option>
-          <option value="নূর">নূর</option>
-          <option value="আয়েশা">আয়েশা</option>
-          <option value="মাহি">মাহি</option>
-          <option value="রাইসা">রাইসা</option>
     <!-- API Key + Voice -->
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-2">
       <div class="flex gap-2">
@@ -953,6 +941,19 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       ctx.fillText('Res Zone (Top) / Sup Zone (Bottom)', 24, 50);
     }
 
+    async function startMic() {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        }
+      });
+      micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      if (micCtx.state === 'suspended') await micCtx.resume().catch(() => {});
+      micSrc = micCtx.createMediaStreamSource(micStream);
+
       // High-pass + Low-pass bandpass keeps only human voice (140Hz–3600Hz)
       micHpFilter = micCtx.createBiquadFilter();
       micHpFilter.type = 'highpass';
@@ -1155,4 +1156,3 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
 </body>
 </html>"""
     return HTMLResponse(content=html)
-
