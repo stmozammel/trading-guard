@@ -437,13 +437,7 @@ def live_ai_coach():
         <span id="signalMeta" class="text-[11px] text-slate-400 truncate">চার্ট ছবি বা লাইভ ফ্রেম দিলে অটো সিগন্যাল চেক হবে</span>
       </div>
       <div id="notesBox" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 h-32 overflow-y-auto text-xs space-y-1.5 text-slate-300">
-        <div class="text-slate-500">এখানে আপনার পাঠানো টেক্সট, শেখানো রুলস ও সিস্টেম নোট দেখা যাবে।</div>
-      </div>
-      <div class="flex gap-2">
-        <input id="textMsg" type="text" placeholder="লাইভ সেশনে টেক্সট পাঠান..."
-          onkeydown="if(event.key==='Enter') sendTextToLive()"
-          class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
-        <button onclick="sendTextToLive()" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Send</button>
+        <div class="text-slate-500">এখানে আপনার শেখানো রুলস, সিগন্যাল ও সিস্টেম নোট দেখা যাবে।</div>
       </div>
     </div>
   </div>
@@ -614,7 +608,10 @@ def live_ai_coach():
       }[vibe] || 'Calm, sharp trading coach.';
       return `Your name is ${name} (Sufia). The user's name/handle is ${userName}. Whenever appropriate, address the user naturally as এসকে ট্রেডার 99. Current Vibe: ${vibe} (${vibeGuide}).
 You are a Bengali Live AI Trading Companion & Binary/All-Market Analyst.
-Speak briefly, clearly, and naturally.
+CRITICAL SPEED & ANSWER RULES:
+- Reply VERY FAST and SHORT (1-2 crisp sentences max, zero fluff).
+- ALWAYS answer ANY trading question directly (binary, OTC, expiry, forex, gold, crypto, risk, strategy, psychology)—never refuse or deflect trading questions.
+- Whenever the user asks for a trading signal (by voice or button), generate an immediate structured signal line (CALL/PUT or BUY/SELL or WAIT, expiry/SL, confidence %) based on the latest chart frame/photo or Guard rules.
 Active Market: ${mType} | Asset: ${mPair}.
 Guard Status: ${guardSummary}.
 USER TRAINED MEMORY (MUST FOLLOW):
@@ -629,15 +626,13 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
     function sendVibeUpdate() {
       const vibe = document.getElementById('vibeSel').value;
       setStatus(`Vibe বদলে হয়েছে: ${vibe}`, 'text-pink-300');
-      sendTextToLive(`Switch your personality vibe to ${vibe} and greet me with a short 1-line reaction.`);
+      sendTextToLive(`Switch vibe to ${vibe}. 1 short line only.`);
     }
 
     function sendTextToLive(customText = null) {
-      const inp = document.getElementById('textMsg');
-      const txt = (customText ?? inp.value).trim();
+      const txt = (customText ?? '').trim();
       if (!txt) return;
-      if (!customText) inp.value = '';
-      addNote(`আপনি: ${txt}`, 'text-sky-300');
+      addNote(`কমান্ড: ${txt}`, 'text-sky-300');
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
           clientContent: {
@@ -700,8 +695,8 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       }
 
       const prompt = `Auto signal scan for ${mType} (${mPair}). Guard: ${guardSummary}.
-If you do NOT have a clear chart image, reply WAIT / NO-TRADE (never guess live prices).
-If a chart image is attached, give a 1-line signal: CALL/PUT (for Binary) or BUY/SELL (for Forex/Crypto/Gold) or WAIT, expiry/SL note, and confidence %.`;
+      const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}.
+Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, confidence %. If no chart image is attached, still give a conditional setup rule + WAIT.`;
 
       if (frame) {
         ws.send(JSON.stringify({
@@ -724,8 +719,8 @@ If a chart image is attached, give a 1-line signal: CALL/PUT (for Binary) or BUY
           }
         }));
       }
-      setSignalUI('SCANNING...', `${mType} ${mPair} • ${nowTxt}`);
-      addNote(`Auto Signal scan পাঠানো হয়েছে (${mType} ${mPair})।`, 'text-indigo-300');
+      setSignalUI('SIGNAL GENERATED', `${mType} ${mPair} • ${nowTxt}`);
+      addNote(`Instant Signal পাঠানো হয়েছে (${mType} ${mPair})।`, 'text-emerald-300');
     }
 
     function toggleAutoSignal() {
@@ -734,10 +729,10 @@ If a chart image is attached, give a 1-line signal: CALL/PUT (for Binary) or BUY
       clearInterval(autoSignalTimer);
       autoSignalTimer = null;
       if (autoSignalOn) {
-        btn.textContent = '⚡ Auto Signal: ON (30s)';
+        btn.textContent = '⚡ Auto Signal: ON (15s)';
         btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500 text-[11px] text-slate-950 font-bold';
         requestSignalNow();
-        autoSignalTimer = setInterval(requestSignalNow, 30000);
+        autoSignalTimer = setInterval(requestSignalNow, 15000);
       } else {
         btn.textContent = '⚡ Auto Signal: OFF';
         btn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 text-[11px] text-white font-semibold';
@@ -824,7 +819,7 @@ If a chart image is attached, give a 1-line signal: CALL/PUT (for Binary) or BUY
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
       micSrc = micCtx.createMediaStreamSource(micStream);
-      micProc = micCtx.createScriptProcessor(2048, 1, 1);
+      micProc = micCtx.createScriptProcessor(1024, 1, 1);
       micProc.onaudioprocess = (e) => {
         if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
         const pcm = floatToPCM16(e.inputBuffer.getChannelData(0));
@@ -1002,3 +997,4 @@ If a chart image is attached, give a 1-line signal: CALL/PUT (for Binary) or BUY
 </html>"""
     return HTMLResponse(content=html)
 
+      
