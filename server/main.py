@@ -560,255 +560,431 @@ def live_ai_coach():
     html = r"""<!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live AI Trading Coach — Daily Discipline Guard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; background-color: #0b1120; color: #f8fafc; }
-        @keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
-        .pulse-active::before {
-            content: ''; position: absolute; inset: 0; border-radius: 9999px;
-            background-color: currentColor; animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; z-index: -1;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live AI Assistant — Left Dock</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #070b14; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { transform: scale(1.04); box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .live-glow { animation: pulseRing 1.8s infinite; }
+    /* বাম পাশের ফ্লোটিং অ্যাসিস্ট্যান্ট বাবল */
+    #leftDockBubble {
+      position: fixed; left: 0; top: 42%; transform: translateY(-50%); z-index: 60;
+      border-top-right-radius: 9999px; border-bottom-right-radius: 9999px;
+    }
+    /* বাম পাশের স্লাইড-আউট প্যানেল */
+    #leftDockDrawer {
+      position: fixed; left: 0; top: 0; bottom: 0; width: min(92vw, 390px); z-index: 70;
+      transform: translateX(-102%); transition: transform 0.25s ease;
+    }
+    #leftDockDrawer.open { transform: translateX(0); }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col items-center p-4 sm:p-6">
-    <div class="w-full max-w-4xl flex flex-col gap-5">
-        <header class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-lg backdrop-blur">
-            <div>
-                <h1 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
-                    Live AI Trading Coach
-                </h1>
-                <p class="text-xs sm:text-sm text-slate-400 mt-1">স্ক্রিন শেয়ার + ভয়েস কোচিং + ডেইলি ডিসিপ্লিন গার্ড ইন্টিগ্রেশন</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <a href="/" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white border border-slate-600">← Dashboard</a>
-                <div id="serverBadge" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-700 text-slate-300 border border-slate-600">Server: Checking...</div>
-            </div>
-        </header>
+<body class="min-h-screen flex flex-col items-center p-4 pl-14 sm:pl-16">
+  <!-- বাম পাশের সবসময় দৃশ্যমান শর্টকাট বাটন -->
+  <button id="leftDockBubble" onclick="toggleDrawer(true)"
+    class="px-3 py-3.5 bg-emerald-500 text-slate-950 font-bold shadow-xl border border-emerald-300/60 flex flex-col items-center gap-1"
+    title="AI Assistant খুলুন">
+    <span id="dockDot" class="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
+    <span class="text-[11px] leading-none">AI</span>
+  </button>
 
-        <section class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-semibold text-slate-200">কনফিগারেশন (আপনার ব্রাউজারে সেভ থাকবে)</h2>
-                <button onclick="saveConfig()" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold rounded-lg transition">সেভ করুন</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Gemini API Key</label>
-                    <input type="password" id="apiKeyInput" placeholder="আপনার API Key এখানে দিন"
-                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-sm text-white focus:outline-none focus:border-sky-400">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Render Server URL</label>
-                    <input type="text" id="serverUrlInput" value=""
-                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-sm text-white focus:outline-none focus:border-sky-400">
-                </div>
-            </div>
-            <p id="configMsg" class="text-xs text-emerald-400 mt-2 h-4"></p>
-        </section>
-
-        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div class="lg:col-span-2 bg-slate-800/70 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-semibold text-slate-200">স্ক্রিন প্রিভিউ (MT5 / TradingView চার্ট)</h2>
-                    <span id="screenStatus" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300">বন্ধ</span>
-                </div>
-                <div class="relative w-full aspect-video bg-slate-950 rounded-xl border border-slate-700 overflow-hidden flex items-center justify-center">
-                    <video id="screenVideo" autoplay playsinline muted class="w-full h-full object-contain hidden"></video>
-                    <div id="videoPlaceholder" class="text-center p-4">
-                        <p class="text-slate-400 text-sm font-medium">কোনো স্ক্রিন শেয়ার করা নেই</p>
-                        <p class="text-slate-500 text-xs mt-1">চার্ট দেখাতে নিচের "Share Screen" বাটনে ক্লিক করুন</p>
-                    </div>
-                </div>
-                <canvas id="captureCanvas" class="hidden"></canvas>
-                <div class="flex flex-wrap gap-3 mt-1">
-                    <button id="shareBtn" onclick="toggleScreenShare()" class="flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow">🖥️ Share Screen</button>
-                    <button id="analyzeBtn" onclick="analyzeScreenWithVoice()" class="flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow">🔍 Analyze Chart Now</button>
-                    <button id="micBtn" onclick="toggleVoiceInput()" class="relative flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition shadow">🎙️ Ask by Voice</button>
-                </div>
-            </div>
-
-            <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between gap-4">
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <h2 class="text-sm font-semibold text-slate-200">ডিসিপ্লিন গার্ড স্ট্যাটাস</h2>
-                        <button onclick="fetchServerStatus()" class="text-xs text-sky-400 hover:underline">↻ Refresh</button>
-                    </div>
-                    <div class="space-y-2.5 text-sm">
-                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between"><span class="text-slate-400">Status</span><span id="dgBlocked" class="font-bold text-slate-200">—</span></div>
-                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between"><span class="text-slate-400">Trades Today</span><span id="dgTrades" class="font-bold text-white">—</span></div>
-                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between"><span class="text-slate-400">PnL Today</span><span id="dgPnl" class="font-bold text-white">—</span></div>
-                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between"><span class="text-slate-400">Max Loss Limit</span><span id="dgMaxLoss" class="font-bold text-amber-400">—</span></div>
-                    </div>
-                </div>
-                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700">
-                    <p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-1">Active Rules / Warnings</p>
-                    <ul id="dgReasons" class="text-xs text-slate-300 list-disc pl-4 space-y-1"><li>লোড হচ্ছে...</li></ul>
-                </div>
-            </div>
-        </section>
-
-        <section class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-                <h2 class="text-sm font-semibold text-slate-200">AI কোচের পরামর্শ (টেক্সট + অডিও)</h2>
-                <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                    <input type="checkbox" id="autoSpeakToggle" checked class="rounded text-sky-500">
-                    উত্তর জোরে পড়ে শোনাও (Voice)
-                </label>
-            </div>
-            <div id="chatBox" class="bg-slate-950/80 border border-slate-700 rounded-xl p-4 h-56 overflow-y-auto space-y-3 text-sm">
-                <div class="text-slate-400 text-xs">স্বাগতম! আপনার Gemini API Key সেভ করুন, তারপর "Share Screen" দিয়ে চার্ট দেখান এবং "Ask by Voice" বা "Analyze Chart Now" বাটনে ক্লিক করুন।</div>
-            </div>
-            <div class="flex gap-2">
-                <input type="text" id="textPrompt" placeholder="এখানে প্রশ্ন লিখুন (যেমন: এখন কি XAUUSD-তে এন্ট্রি নেওয়া ঠিক হবে?)"
-                    onkeydown="if(event.key==='Enter') sendManualPrompt()"
-                    class="flex-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-sm text-white focus:outline-none focus:border-sky-400">
-                <button onclick="sendManualPrompt()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition">পাঠান</button>
-            </div>
-        </section>
+  <!-- বাম পাশের স্লাইড-আউট লাইভ প্যানেল -->
+  <aside id="leftDockDrawer" class="bg-slate-950/95 border-r border-slate-800 p-4 flex flex-col gap-3 shadow-2xl backdrop-blur">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+      <div class="flex items-center gap-2">
+        <span id="drawerDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+        <span class="font-bold text-sm">Left AI Assistant</span>
+      </div>
+      <button onclick="toggleDrawer(false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-200">✕ বন্ধ</button>
     </div>
 
-    <script>
-        let screenStream = null, lastServerStatus = null, recognition = null, isListening = false;
-        window.addEventListener('DOMContentLoaded', () => {
-            const savedKey = localStorage.getItem('gemini_api_key');
-            const savedUrl = localStorage.getItem('dd_server_url') || window.location.origin;
-            if (savedKey) document.getElementById('apiKeyInput').value = savedKey;
-            document.getElementById('serverUrlInput').value = savedUrl;
-            fetchServerStatus();
-        });
-        function saveConfig() {
-            const key = document.getElementById('apiKeyInput').value.trim();
-            const url = (document.getElementById('serverUrlInput').value.trim() || window.location.origin).replace(/\/$/, '');
-            localStorage.setItem('gemini_api_key', key);
-            localStorage.setItem('dd_server_url', url);
-            const msg = document.getElementById('configMsg');
-            msg.textContent = '✅ কনফিগারেশন সফলভাবে সেভ হয়েছে!';
-            setTimeout(() => msg.textContent = '', 3000);
-            fetchServerStatus();
-        }
-        async function fetchServerStatus() {
-            const url = (document.getElementById('serverUrlInput').value.trim() || window.location.origin).replace(/\/$/, '');
-            const badge = document.getElementById('serverBadge');
-            try {
-                const res = await fetch(`${url}/status`);
-                if (!res.ok) throw new Error('Server unreachable');
-                const data = await res.json();
-                lastServerStatus = data;
-                badge.textContent = data.blocked ? 'Server: LOCKED' : 'Server: ACTIVE';
-                badge.className = data.blocked
-                    ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500/20 text-red-400 border border-red-500/40'
-                    : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
-                document.getElementById('dgBlocked').textContent = data.blocked ? 'LOCKED' : 'ALLOWED';
-                document.getElementById('dgBlocked').className = data.blocked ? 'font-bold text-red-400' : 'font-bold text-emerald-400';
-                document.getElementById('dgTrades').textContent = data.metrics?.trades_today ?? 0;
-                document.getElementById('dgPnl').textContent = `${data.metrics?.pnl_pct_today ?? 0}%`;
-                document.getElementById('dgMaxLoss').textContent = `${data.rules?.max_daily_loss_pct ?? 2.0}%`;
-                const reasonsUl = document.getElementById('dgReasons');
-                reasonsUl.innerHTML = (data.reasons && data.reasons.length > 0)
-                    ? data.reasons.map(r => `<li>${r}</li>`).join('')
-                    : '<li class="text-emerald-400">সব ডিসিপ্লিন রুলস ঠিক আছে।</li>';
-            } catch (err) {
-                badge.textContent = 'Server: Offline';
-                badge.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40';
-                document.getElementById('dgReasons').innerHTML = '<li class="text-amber-400">সার্ভারের সাথে সংযোগ করা যায়নি।</li>';
+    <div class="flex gap-2">
+      <button id="drawerLiveBtn" onclick="toggleLive()"
+        class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
+        🎙️ Start Live
+      </button>
+      <button id="drawerMuteBtn" onclick="toggleMute()" disabled
+        class="px-3 py-2.5 rounded-xl bg-slate-800 disabled:opacity-40 text-xs font-semibold">
+        🔇 Mute
+      </button>
+    </div>
+
+    <div class="flex gap-2">
+      <button onclick="toggleVision('screen')" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">🖥️ Screen</button>
+      <button onclick="toggleVision('camera')" class="flex-1 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold border border-slate-700">📷 Camera</button>
+    </div>
+
+    <div id="drawerStatus" class="text-xs text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+      প্রস্তুত — বাম পাশের বাটন থেকে যেকোনো সময় অন করুন
+    </div>
+  </aside>
+
+  <div class="w-full max-w-xl flex flex-col gap-4">
+    <!-- Top Bar -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="dot" class="w-3 h-3 rounded-full bg-slate-500"></span>
+          <h1 class="font-bold text-lg">Live Assistant</h1>
+        </div>
+        <p id="stateText" class="text-xs text-slate-400 mt-0.5">অফ — চালু করতে Start Live চাপুন</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-200 border border-slate-700">Guard</a>
+        <span id="guardPill" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Guard: ...</span>
+      </div>
+    </div>
+
+    <!-- API Key + Server -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5">
+      <div class="flex gap-2">
+        <input id="apiKey" type="password" placeholder="Gemini API Key"
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400" />
+        <select id="voiceSelect" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+          <option value="Kore" selected>Voice: Kore (Female)</option>
+          <option value="Aoede">Voice: Aoede (Female)</option>
+          <option value="Leda">Voice: Leda (Female)</option>
+        </select>
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm">Save</button>
+      </div>
+      <input id="serverUrl" type="text" value=""
+        class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-sky-400" />
+      <p id="notice" class="text-[11px] text-amber-300/90">
+        নোট: ব্রাউজার নিরাপত্তার কারণে পুরো ফোনের সব অ্যাপের এক্সেস সম্ভব নয়; শুধু Screen/Camera ও Mic শেয়ার করলে AI দেখবে ও শুনবে। (HTTPS/Localhost ছাড়া Mic ব্লক হতে পারে।)
+      </p>
+    </div>
+
+    <!-- Main Assistant Stage -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center gap-4">
+      <div class="w-full aspect-video bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative flex items-center justify-center">
+        <video id="previewVideo" autoplay playsinline muted class="w-full h-full object-contain hidden"></video>
+        <div id="placeholder" class="text-center px-4">
+          <div id="waveLabel" class="text-emerald-400 font-semibold text-sm">Always-On Voice Ready</div>
+          <p class="text-slate-500 text-xs mt-1">Start Live দিলে মাইক্রোফোন চালু থাকবে — কথা বললেই উত্তর পাবেন</p>
+        </div>
+      </div>
+      <canvas id="snapCanvas" class="hidden"></canvas>
+
+      <div class="flex flex-wrap justify-center gap-2.5 w-full">
+        <button id="startBtn" onclick="toggleLive()"
+          class="px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+          🎙️ Start Live
+        </button>
+        <button id="screenBtn" onclick="toggleVision('screen')"
+          class="px-4 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
+          🖥️ Screen
+        </button>
+        <button id="camBtn" onclick="toggleVision('camera')"
+          class="px-4 py-3 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm border border-slate-700 transition">
+          📷 Camera
+        </button>
+        <button id="muteBtn" onclick="toggleMute()" disabled
+          class="px-4 py-3 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white font-semibold text-sm border border-slate-700 transition">
+          🔇 Mute
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+    let ws = null, live = false, muted = false;
+    let micCtx = null, micStream = null, micProc = null, micSrc = null;
+    let outCtx = null, nextAudioTime = 0, sources = new Set();
+    let visionStream = null, visionMode = null, frameTimer = null;
+    let guardSummary = 'blocked=unknown';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const k = localStorage.getItem('gemini_api_key');
+      const u = localStorage.getItem('dd_server_url') || window.location.origin;
+      const v = localStorage.getItem('gemini_voice_name') || 'Kore';
+      if (k) document.getElementById('apiKey').value = k;
+      document.getElementById('voiceSelect').value = v;
+      document.getElementById('serverUrl').value = u;
+      checkGuard();
+    });
+
+    function toggleDrawer(open) {
+      document.getElementById('leftDockDrawer').classList.toggle('open', open);
+    }
+
+    function clearLogs() {
+      document.getElementById('logs').innerHTML = '';
+      document.getElementById('drawerLogs').innerHTML = '';
+    }
+
+    function saveSettings() {
+      localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
+      localStorage.setItem('dd_server_url', (document.getElementById('serverUrl').value.trim() || window.location.origin).replace(/\/$/, ''));
+    function clearLogs() {}
+
+    function saveSettings() {
+      localStorage.setItem('gemini_api_key', document.getElementById('apiKey').value.trim());
+      localStorage.setItem('gemini_voice_name', document.getElementById('voiceSelect').value);
+      localStorage.setItem('dd_server_url', (document.getElementById('serverUrl').value.trim() || window.location.origin).replace(/\/$/, ''));
+      setStateText('সেটিংস সেভ হয়েছে।');
+      checkGuard();
+    }
+
+    function log(who, msg, cls = 'text-slate-300') {
+      if (who === 'Error' || who === 'Mic' || who === 'Vision') {
+        setStateText(`${who}: ${msg}`);
+      }
+    }
+
+    async function checkGuard() {
+      const base = (document.getElementById('serverUrl').value.trim() || window.location.origin).replace(/\/$/, '');
+      const pill = document.getElementById('guardPill');
+      try {
+        const res = await fetch(`${base}/status`);
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        guardSummary = `blocked=${d.blocked}, trades=${d.metrics?.trades_today ?? 0}, pnl=${d.metrics?.pnl_pct_today ?? 0}%, max_loss=${d.rules?.max_daily_loss_pct ?? 2}%`;
+        pill.textContent = d.blocked ? 'Guard: LOCKED' : `Guard: OK (${d.metrics?.pnl_pct_today ?? 0}%)`;
+        pill.className = d.blocked
+          ? 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/40'
+          : 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } catch (_) {
+        pill.textContent = 'Guard: Offline';
+      }
+    }
+
+    function setStateText(txt) {
+      document.getElementById('stateText').textContent = txt;
+      document.getElementById('drawerStatus').textContent = txt;
+    }
+
+    function setLiveUI(on) {
+      live = on;
+      const btn = document.getElementById('startBtn');
+      const dBtn = document.getElementById('drawerLiveBtn');
+      const dot = document.getElementById('dot');
+      const dDot = document.getElementById('drawerDot');
+      const lDot = document.getElementById('dockDot');
+      document.getElementById('muteBtn').disabled = !on;
+      document.getElementById('drawerMuteBtn').disabled = !on;
+      if (on) {
+        btn.textContent = '⏹ Stop Live';
+        btn.className = 'px-6 py-3 rounded-full bg-red-500 hover:bg-red-400 text-white font-bold text-sm transition live-glow';
+        dBtn.textContent = '⏹ Stop Live';
+        dBtn.className = 'flex-1 py-2.5 rounded-xl bg-red-500 text-white font-bold text-xs';
+        dot.className = 'w-3 h-3 rounded-full bg-emerald-400';
+        dDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        lDot.className = 'w-2.5 h-2.5 rounded-full bg-red-600';
+      } else {
+        btn.textContent = '🎙️ Start Live';
+        btn.className = 'px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition';
+        dBtn.textContent = '🎙️ Start Live';
+        dBtn.className = 'flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs';
+        dot.className = 'w-3 h-3 rounded-full bg-slate-500';
+        dDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        lDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-900';
+      }
+    }
+
+    function toggleMute() {
+      muted = !muted;
+      const label = muted ? '🎙️ Unmute' : '🔇 Mute';
+      document.getElementById('muteBtn').textContent = label;
+      document.getElementById('drawerMuteBtn').textContent = label;
+    }
+
+    function floatToPCM16(f32) {
+      const out = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) {
+        const s = Math.max(-1, Math.min(1, f32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return out;
+    }
+
+    function toB64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function fromB64(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function stopAudioOut() {
+      for (const s of sources) { try { s.stop(); } catch (_) {} }
+      sources.clear();
+      nextAudioTime = outCtx ? outCtx.currentTime : 0;
+    }
+
+    function playPCM24k(b64) {
+      if (!outCtx) outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      if (outCtx.state === 'suspended') outCtx.resume().catch(() => {});
+      const bytes = fromB64(b64);
+      const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+      const f32 = new Float32Array(i16.length);
+      for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
+      const buf = outCtx.createBuffer(1, f32.length, 24000);
+      buf.getChannelData(0).set(f32);
+      const src = outCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(outCtx.destination);
+      const at = Math.max(outCtx.currentTime, nextAudioTime);
+      src.start(at);
+      nextAudioTime = at + buf.duration;
+      sources.add(src);
+      src.onended = () => sources.delete(src);
+    }
+
+    async function startMic() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('এই ব্রাউজারে মাইক্রোফোন API সাপোর্ট করছে না।');
+      }
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      if (micCtx.state === 'suspended') await micCtx.resume();
+      micSrc = micCtx.createMediaStreamSource(micStream);
+      micProc = micCtx.createScriptProcessor(4096, 1, 1);
+      micProc.onaudioprocess = (e) => {
+        if (!live || muted || !ws || ws.readyState !== WebSocket.OPEN) return;
+        const pcm = floatToPCM16(e.inputBuffer.getChannelData(0));
+        ws.send(JSON.stringify({
+          realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: `audio/pcm;rate=${Math.round(micCtx.sampleRate)}` } }
+        }));
+      };
+      micSrc.connect(micProc);
+      micProc.connect(micCtx.destination);
+    }
+
+    function stopMic() {
+      if (micProc) { try { micProc.disconnect(); } catch (_) {} micProc = null; }
+      if (micSrc) { try { micSrc.disconnect(); } catch (_) {} micSrc = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
+    }
+
+    async function toggleVision(mode) {
+      const video = document.getElementById('previewVideo');
+      const ph = document.getElementById('placeholder');
+      if (visionStream && visionMode === mode) {
+        clearInterval(frameTimer); frameTimer = null;
+        visionStream.getTracks().forEach(t => t.stop());
+        visionStream = null; visionMode = null;
+        video.classList.add('hidden'); ph.classList.remove('hidden');
+        document.getElementById('screenBtn').textContent = '🖥️ Screen';
+        document.getElementById('camBtn').textContent = '📷 Camera';
+        return;
+      }
+      if (visionStream) await toggleVision(visionMode);
+      try {
+        visionStream = mode === 'screen'
+          ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        visionMode = mode;
+        video.srcObject = visionStream;
+        video.classList.remove('hidden'); ph.classList.add('hidden');
+        if (mode === 'screen') document.getElementById('screenBtn').textContent = '⏹ Stop Screen';
+        else document.getElementById('camBtn').textContent = '⏹ Stop Cam';
+        visionStream.getVideoTracks()[0].onended = () => { if (visionStream) toggleVision(mode); };
+
+        const canvas = document.getElementById('snapCanvas');
+        frameTimer = setInterval(() => {
+          if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
+          canvas.width = Math.min(video.videoWidth, 800);
+          canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          const b64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
+          ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
+        }, 1800);
+      } catch (err) {
+        log('Vision', mode === 'screen' ? 'এই ফোনের ব্রাউজারে Screen Share সাপোর্ট করছে না (Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।', 'text-amber-400');
+      }
+    }
+
+    async function toggleLive() {
+      if (live) { stopLive(); return; }
+      const apiKey = document.getElementById('apiKey').value.trim();
+      if (!apiKey) { log('System', 'আগে Gemini API Key দিন ও Save চাপুন।', 'text-amber-400'); return; }
+      await checkGuard();
+      setStateText('কানেক্ট হচ্ছে...');
+
+      const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      ws = new WebSocket(url);
+
+      const binaryDisciplineInstruction = [
+        'You are an always-on Bengali Live AI Binary Trading Coach with deep market knowledge.',
+        'Core Binary Trading Discipline (MUST enforce):',
+        '1. Never encourage revenge trading, martingale/doubling down after losses, or over-trading.',
+        '2. Respect daily loss cap, profit lock, cooldown timers, and session/expiry discipline.',
+        '3. Require clear structure: trend/momentum, key S/R or liquidity zones, candle rejection, and expiry alignment.',
+        '4. Warn against trading during high-impact news spikes or illiquid/choppy OTC conditions.',
+        '5. Keep spoken answers concise, calm, and actionable in Bengali.',
+        `Guard Status: ${guardSummary}. If blocked=true, firmly tell the user to STOP trading now.`
+      ].join(' ');
+
+      ws.onopen = async () => {
+        setLiveUI(true);
+        setStateText('লাইভ অন — সরাসরি কথা বলুন');
+        log('System', 'Live WebSocket চালু হয়েছে।', 'text-emerald-400');
+        const selectedVoice = document.getElementById('voiceSelect')?.value || 'Kore';
+        ws.send(JSON.stringify({
+          setup: {
+            model: LIVE_MODEL,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: selectedVoice } } }
+            },
+            systemInstruction: {
+              parts: [{ text: binaryDisciplineInstruction }]
             }
+          }
+        }));
+        try {
+          await startMic();
+          log('Mic', 'মাইক্রোফোন চালু হয়েছে — কথা বলুন।', 'text-emerald-300');
+        } catch (e) {
+          log('Mic', 'মাইক্রোফোন চালু করা যায়নি: ' + e.message, 'text-red-400');
         }
-        async function toggleScreenShare() {
-            const video = document.getElementById('screenVideo'), placeholder = document.getElementById('videoPlaceholder');
-            const status = document.getElementById('screenStatus'), btn = document.getElementById('shareBtn');
-            if (screenStream) {
-                screenStream.getTracks().forEach(t => t.stop()); screenStream = null;
-                video.classList.add('hidden'); placeholder.classList.remove('hidden');
-                status.textContent = 'বন্ধ'; status.className = 'text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300';
-                btn.textContent = '🖥️ Share Screen'; return;
-            }
-            try {
-                screenStream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
-                video.srcObject = screenStream; video.classList.remove('hidden'); placeholder.classList.add('hidden');
-                status.textContent = 'লাইভ'; status.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-                btn.textContent = '⏹ Stop Sharing';
-                screenStream.getVideoTracks()[0].onended = () => { if (screenStream) toggleScreenShare(); };
-            } catch (err) { appendMessage('System', 'স্ক্রিন শেয়ার বাতিল করা হয়েছে বা ব্রাউজার সাপোর্ট করছে না।', 'error'); }
+      };
+
+      ws.onmessage = async (ev) => {
+        let raw = ev.data instanceof Blob ? await ev.data.text() : ev.data;
+        let msg; try { msg = JSON.parse(raw); } catch (_) { return; }
+        const sc = msg.serverContent;
+        if (!sc) return;
+        if (sc.interrupted) { stopAudioOut(); setStateText('আপনার কথা শুনছে...'); }
+        for (const p of (sc.modelTurn?.parts || [])) {
+          if (p.inlineData?.mimeType?.startsWith('audio/pcm')) {
+            setStateText('AI কথা বলছে...');
+            playPCM24k(p.inlineData.data);
+          }
+          if (p.text) log('AI', p.text, 'text-emerald-300');
         }
-        function captureScreenFrame() {
-            if (!screenStream) return null;
-            const video = document.getElementById('screenVideo'), canvas = document.getElementById('captureCanvas');
-            if (video.videoWidth === 0 || video.videoHeight === 0) return null;
-            canvas.width = Math.min(video.videoWidth, 1280);
-            canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
-            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-            return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
-        }
-        function appendMessage(sender, text, type = 'normal') {
-            const box = document.getElementById('chatBox'), div = document.createElement('div');
-            if (type === 'user') {
-                div.className = 'bg-sky-900/40 border border-sky-700/50 rounded-xl p-3 text-sky-100 ml-6';
-                div.innerHTML = `<span class="text-[11px] font-bold text-sky-400 block mb-1">আপনি</span>${text}`;
-            } else if (type === 'ai') {
-                div.className = 'bg-emerald-900/30 border border-emerald-700/50 rounded-xl p-3 text-slate-100 mr-6';
-                div.innerHTML = `<span class="text-[11px] font-bold text-emerald-400 block mb-1">AI Trading Coach</span>${text.replace(/\n/g, '<br>')}`;
-            } else { div.className = 'text-xs text-amber-400 italic px-2'; div.textContent = `[${sender}] ${text}`; }
-            box.appendChild(div); box.scrollTop = box.scrollHeight;
-        }
-        function speakText(text) {
-            if (!document.getElementById('autoSpeakToggle').checked || !('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text);
-            utter.lang = /[ঀ-৿]/.test(text) ? 'bn-BD' : 'en-US'; utter.rate = 1.02;
-            window.speechSynthesis.speak(utter);
-        }
-        async function askGemini(userQuestion) {
-            const apiKey = document.getElementById('apiKeyInput').value.trim();
-            if (!apiKey) { appendMessage('System', 'অনুগ্রহ করে ওপরে আপনার Gemini API Key দিয়ে "সেভ করুন" বাটনে চাপ দিন।', 'error'); return; }
-            appendMessage('আপনি', userQuestion, 'user');
-            const loadingDiv = document.createElement('div');
-            loadingDiv.className = 'text-xs text-slate-400 italic px-2';
-            loadingDiv.textContent = 'AI আপনার স্ক্রিন ও ডিসিপ্লিন রুলস বিশ্লেষণ করছে...';
-            document.getElementById('chatBox').appendChild(loadingDiv);
-            await fetchServerStatus();
-            const statusContext = lastServerStatus
-                ? `Current Trading Guard Status: blocked=${lastServerStatus.blocked}, trades_today=${lastServerStatus.metrics?.trades_today}, pnl_today=${lastServerStatus.metrics?.pnl_pct_today}%, max_daily_loss=${lastServerStatus.rules?.max_daily_loss_pct}%, reasons=${JSON.stringify(lastServerStatus.reasons)}.`
-                : 'Trading Guard server status unavailable.';
-            const systemPrompt = `You are an expert, calm, human-like Live AI Trading Coach. Always reply concisely in Bengali (unless the user explicitly asks in English). Analyze any attached chart screenshot (pair, timeframe, trend, support/resistance, risk-reward setup, candlestick signals). CRITICAL DISCIPLINE RULE: If blocked=true or loss limit is hit, strongly warn the user NOT to take any new trade. ${statusContext}`;
-            const parts = [{ text: userQuestion }];
-            const frameBase64 = captureScreenFrame();
-            if (frameBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: frameBase64 } });
-            try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents: [{ role: 'user', parts }] })
-                });
-                const data = await res.json(); loadingDiv.remove();
-                if (!res.ok) throw new Error(data.error?.message || 'API Error');
-                const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'কোনো উত্তর পাওয়া যায়নি।';
-                appendMessage('AI', reply, 'ai'); speakText(reply);
-            } catch (err) { loadingDiv.remove(); appendMessage('Error', err.message, 'error'); }
-        }
-        function analyzeScreenWithVoice() {
-            if (!screenStream) { appendMessage('System', 'প্রথমে "Share Screen" বাটনে ক্লিক করে আপনার চার্ট শেয়ার করুন।', 'error'); return; }
-            askGemini('আমার বর্তমান স্ক্রিনের চার্টটি দেখে সংক্ষেপে ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স, এবং আমার ডিসিপ্লিন রুলস অনুযায়ী এখন ট্রেড নেওয়া ঠিক হবে কি না বলো।');
-        }
-        function sendManualPrompt() {
-            const input = document.getElementById('textPrompt'), text = input.value.trim();
-            if (!text) return; input.value = ''; askGemini(text);
-        }
-        function toggleVoiceInput() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            const btn = document.getElementById('micBtn');
-            if (!SpeechRecognition) { appendMessage('System', 'আপনার ব্রাউজার ভয়েস ইনপুট সাপোর্ট করে না। অনুগ্রহ করে Chrome ব্যবহার করুন।', 'error'); return; }
-            if (isListening && recognition) { recognition.stop(); return; }
-            recognition = new SpeechRecognition(); recognition.lang = 'bn-BD'; recognition.interimResults = false;
-            recognition.onstart = () => { isListening = true; btn.textContent = '🔴 Listening...'; btn.classList.add('bg-red-600', 'pulse-active'); btn.classList.remove('bg-sky-600'); };
-            recognition.onresult = (e) => askGemini(e.results[0][0].transcript);
-            recognition.onerror = (e) => appendMessage('System', `মাইক্রোফোন ত্রুটি: ${e.error}`, 'error');
-            recognition.onend = () => { isListening = false; btn.textContent = '🎙️ Ask by Voice'; btn.classList.remove('bg-red-600', 'pulse-active'); btn.classList.add('bg-sky-600'); };
-            recognition.start();
-        }
-    </script>
+        if (sc.turnComplete) setStateText('লাইভ অন — কথা বলুন');
+      };
+
+      ws.onerror = () => log('Error', 'WebSocket ত্রুটি হয়েছে (API Key/নেটওয়ার্ক চেক করুন)।', 'text-red-400');
+      ws.onclose = (ev) => {
+        log('System', `সংযোগ বন্ধ হয়েছে (code ${ev.code})`, 'text-slate-400');
+        stopLive();
+      };
+    }
+
+    function stopLive() {
+      clearInterval(frameTimer); frameTimer = null;
+      stopMic(); stopAudioOut();
+      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+      setLiveUI(false);
+      setStateText('অফ — চালু করতে Start Live চাপুন');
+    }
+  </script>
 </body>
 </html>"""
     return HTMLResponse(content=html)
