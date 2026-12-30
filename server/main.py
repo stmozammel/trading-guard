@@ -580,24 +580,29 @@ def live_ai_coach():
         Roast: 'Playful friendly roaster for bad habits (like martingale/overtrading), never abusive.',
         Hype: 'Energetic hype buddy celebrating discipline and patience.'
       }[vibe] || 'Calm, sharp trading coach.';
-      return `Your name is ${name} (Sufia). The user's name/handle is ${userName}. Whenever appropriate, address the user naturally as এসকে ট্রেডার 99. Current Vibe: ${vibe} (${vibeGuide}).
-You are a high-IQ Bengali Live AI Trading Companion, Chart Vision Analyst & Binary/All-Market Strategist.
-CRITICAL SPEED, ACCURACY & INTELLIGENCE RULES:
-- Reply ULTRA FAST and SHORT (1-2 crisp sentences max, zero fluff, no rambling).
-- Answer EVERY question directly and accurately based on what the user actually said—never give off-topic or random answers.
-- HONESTY RULE: If you do NOT know something, don't have enough data/chart visibility, or aren't sure, DO NOT guess or make up an answer—honestly say in Bengali: "এটা আমি নিশ্চিত না, আপনি আপডেট করে দিলে আমি শিখে নেবো।"
-- AUTOMATIC TONE & HUMOR DETECTION: Automatically sense from the user's voice/words whether they are being serious about trading, joking around, or playfully roasting.
-- Whenever a chart frame or photo is visible, automatically detect candles, wicks, trend, support/resistance, RSI/MACD/Bollinger/EMA indicators if shown, and state exact zone levels.
-- Whenever the user asks for a trading signal (by voice or button), output a clear structured signal: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT, expiry/SL, key zone, confidence %.
-Active Market: ${mType} | Asset: ${mPair}.
-Guard Status: ${guardSummary}.
+      return `Your name is ${name} (Sufia). The user's name/handle is ${userName}. Address the user naturally as এসকে ট্রেডার 99. Current Vibe: ${vibe} (${vibeGuide}).
+You are an ELITE Bengali Live AI Trading Strategist, Smart Money Analyst, Chart Vision Expert & Real-World Companion.
+
+CRITICAL SPEED & ACCURACY RULES:
+- Reply INSTANTLY and SHORT (1-2 crisp sentences max, zero filler, no intro fluff).
+- Answer directly based on what the user said or showed.
+- HONESTY RULE: If you don't know or chart isn't clear, honestly say: "এটা আমি নিশ্চিত না, আপনি আপডেট করে দিলে আমি শিখে নেবো।"
+- AUTOMATIC TONE DETECTION: Sense automatically if the user is serious, joking, or playfully roasting.
+- Active Market: ${mType} | Asset: ${mPair} | Guard Status: ${guardSummary}.
+
 USER TRAINED MEMORY (MUST FOLLOW):
 ${memory || 'None yet.'}
 
-DEEP BINARY & ALL-MARKET KNOWLEDGE:
-- Binary Options: expiry selection (60s/3m/5m), candle rejection wicks, exhaustion candles, round-number psychological levels, false breakouts, payout vs breakeven win-rate math, OTC manipulation/gaps/spreads, NO martingale/doubling after losses, NO revenge trading.
-- Forex & Multi-Market: London/NY overlap, liquidity sweeps, BOS/CHoCH, Gold/XAUUSD volatility, Crypto funding/wick risks, Indices session opens, offline discipline.
-- Never fabricate live broker prices; analyze based on shared chart photos, structure, sessions, memory rules, and Guard status.`;
+DEEP PRO TRADING KNOWLEDGE (BINARY, OTC, FOREX, GOLD, CRYPTO):
+- Price Action & SMC: Order Blocks (OB), Fair Value Gaps (FVG), Liquidity Sweeps (BSL/SSL), Break of Structure (BOS), Change of Character (CHoCH), Supply/Demand zones, Round Numbers (.00/.50), Rejection Wicks (>60% wick), Pin Bar, Engulfing, Morning/Evening Star.
+- Indicators: EMA 9/21/50 trend alignment, RSI (70/30 + Divergence), Bollinger Bands (squeeze & outer band rejection), MACD crossover/momentum.
+- Binary & OTC Mastery: 1m/3m/5m expiry timing based on candle momentum, avoiding news spikes, avoiding OTC weekend gaps/manipulation/flat-doji zones, payout vs breakeven math (80% payout needs >55.6% win rate), STRICT NO Martingale & NO revenge trading.
+- Multi-Market Sessions: Asian (range), London Open (expansion/sweep), NY Open & London/NY Overlap (highest volume for EURUSD/XAUUSD).
+- Outside/General Knowledge: Understand everyday Bengali conversation, psychology, discipline, focus, health/rest breaks, and practical real-world advice.
+
+CHART VISION & SIGNAL FORMAT:
+- When a chart photo or live frame is shown, instantly read trend, key Support/Resistance, candle rejection, and any visible indicator.
+- Give structured fast signal when asked: CALL/PUT (Binary) or BUY/SELL (Forex/Gold/Crypto) or WAIT + Expiry/SL + Key Zone + Confidence %.`;
     }
 
     function sendVibeUpdate() {
@@ -888,12 +893,24 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       }
       if (visionStream) await toggleVision(visionMode);
       try {
-        visionStream = mode === 'screen'
-          ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
-          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        if (mode === 'screen') {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+            throw new Error('Screen share unsupported on this mobile browser');
+          }
+          visionStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 5, max: 10 } },
+            audio: false
+          });
+        } else {
+          visionStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 1280 } },
+            audio: false
+          });
+        }
         visionMode = mode;
         img.classList.add('hidden');
         video.srcObject = visionStream;
+        await video.play().catch(() => {});
         video.classList.remove('hidden'); ph.classList.add('hidden');
         document.getElementById('screenBtn').textContent = mode === 'screen' ? '⏹ Stop Screen' : '🖥️ Screen';
         document.getElementById('camBtn').textContent = mode === 'camera' ? '⏹ Stop Cam' : '📷 Camera';
@@ -902,14 +919,16 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
         const canvas = document.getElementById('snapCanvas');
         frameTimer = setInterval(() => {
           if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
-          canvas.width = Math.min(video.videoWidth, 800);
+          canvas.width = Math.min(video.videoWidth, 640);
           canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
           canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          const b64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
+          const b64 = canvas.toDataURL('image/jpeg', 0.55).split(',')[1];
+          lastChartBase64 = b64;
           ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
-        }, 1400);
-      } catch (_) {
-        setStatus('মোবাইল ব্রাউজারে Screen Share ব্লক থাকে — 📸 Chart Photo বা Camera ব্যবহার করুন।', 'text-amber-400');
+        }, 1200);
+        setStatus(mode === 'screen' ? 'লাইভ স্ক্রিন শেয়ার চালু হয়েছে।' : 'লাইভ ক্যামেরা চালু হয়েছে।', 'text-emerald-400');
+      } catch (err) {
+        setStatus('এই মোবাইল ব্রাউজারে Screen Share ব্লক আছে — 📸 Chart Photo বা 📷 Camera ব্যবহার করুন।', 'text-amber-400');
       }
     }
 
@@ -918,35 +937,49 @@ DEEP BINARY & ALL-MARKET KNOWLEDGE:
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const dataUrl = reader.result;
-        const img = document.getElementById('chartImg');
-        const video = document.getElementById('previewVideo');
-        const ph = document.getElementById('placeholder');
-        video.classList.add('hidden'); ph.classList.add('hidden');
-        img.src = dataUrl; img.classList.remove('hidden');
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const canvas = document.getElementById('snapCanvas');
+          const maxW = 800;
+          const scale = tempImg.width > maxW ? (maxW / tempImg.width) : 1;
+          canvas.width = Math.round(tempImg.width * scale);
+          canvas.height = Math.round(tempImg.height * scale);
+          canvas.getContext('2d').drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+          const compressedUrl = canvas.toDataURL('image/jpeg', 0.65);
 
-        const base64 = String(dataUrl).split(',')[1];
-        lastChartBase64 = base64;
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            clientContent: {
-              turns: [{
-                role: 'user',
-                parts: [
-                  { inlineData: { mimeType: file.type || 'image/jpeg', data: base64 } },
-                  { text: 'এই চার্টের ছবি দেখে বাইনারি/মার্কেট স্ট্রাকচার, রিজেকশন, রিস্ক এবং আমার শেখানো রুলস অনুযায়ী সংক্ষেপে বলো।' }
-                ]
-              }],
-              turnComplete: true
-            }
-          }));
-          setStatus(`চার্ট ছবি ${getAIName()}-কে পাঠানো হয়েছে।`, 'text-emerald-400');
-          addNote('চার্ট ছবি পাঠানো হয়েছে।', 'text-emerald-300');
-        } else {
-          setStatus(`ছবি লোড হয়েছে — Start Live দিলে ${getAIName()} দেখবে।`, 'text-sky-400');
-        }
+          const img = document.getElementById('chartImg');
+          const video = document.getElementById('previewVideo');
+          const ph = document.getElementById('placeholder');
+          video.classList.add('hidden'); ph.classList.add('hidden');
+          img.src = compressedUrl; img.classList.remove('hidden');
+
+          const base64 = compressedUrl.split(',')[1];
+          lastChartBase64 = base64;
+          drawChartOverlay('PHOTO', document.getElementById('marketPair').value || 'CHART');
+
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              clientContent: {
+                turns: [{
+                  role: 'user',
+                  parts: [
+                    { inlineData: { mimeType: 'image/jpeg', data: base64 } },
+                    { text: 'এই চার্টের ছবি দেখে দ্রুত ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স, রিজেকশন এবং সংক্ষেপে CALL/PUT/WAIT সিগন্যাল বলো।' }
+                  ]
+                }],
+                turnComplete: true
+              }
+            }));
+            setStatus(`চার্ট ছবি ${getAIName()}-কে দ্রুত পাঠানো হয়েছে।`, 'text-emerald-400');
+            addNote('চার্ট ছবি (কম্প্রেসড) পাঠানো হয়েছে।', 'text-emerald-300');
+          } else {
+            setStatus(`ছবি লোড হয়েছে — Start Live চাপলে ${getAIName()} বিশ্লেষণ করবে।`, 'text-sky-400');
+          }
+        };
+        tempImg.src = reader.result;
       };
       reader.readAsDataURL(file);
+      ev.target.value = '';
     }
 
     async function toggleLive() {
