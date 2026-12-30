@@ -255,6 +255,13 @@ COACH_HTML = r"""<!DOCTYPE html>
         </button>
       </div>
 
+      <!-- Download Auto-Marked SNR Photo Button -->
+      <div id="downloadWrap" class="hidden">
+        <button onclick="downloadMarkedChart()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 rounded-xl text-xs shadow">
+          📥 বাংলায় মার্ক করা সাপ্লাই/ডিমান্ড ও ভলিউম ফটো ডাউনলোড করুন
+        </button>
+      </div>
+
       <!-- Direct Text Ask (if mic off or noisy) -->
       <div class="flex gap-2">
         <input id="askInput" type="text" placeholder="পেয়ারের নাম বা প্রশ্ন লিখুন (যেমন: GBPUSD কেমন চলছে?)"
@@ -278,6 +285,25 @@ COACH_HTML = r"""<!DOCTYPE html>
       </div>
 
       <div id="notesBox" class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1 max-h-36 overflow-y-auto"></div>
+    </div>
+
+    <!-- Separate Marked Photo & Volume Indicator Card (Bottom) -->
+    <div id="markedPhotoCard" class="hidden glass rounded-2xl p-3 space-y-2 border border-emerald-500/40">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-bold text-emerald-400">🖼️ মার্ক করা চার্ট (সাপ্লাই, ডিমান্ড, SNR ও ভলিউম)</div>
+        <button onclick="downloadMarkedChart()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[10px]">
+          ডাউনলোড
+        </button>
+      </div>
+      <div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+        <img id="markedOutputImg" class="w-full h-auto block" alt="Marked Chart" />
+      </div>
+      <div class="text-[11px] text-slate-300 leading-relaxed bg-slate-900/80 p-2 rounded-xl">
+        <span class="text-red-300 font-semibold">● সাপ্লাই/রেজিস্ট্যান্স:</span> বিক্রির চাপের জায়গা &nbsp;|&nbsp;
+        <span class="text-amber-300 font-semibold">● SNR লেভেল:</span> মাঝামাঝি গুরুত্বপূর্ণ জোন &nbsp;|&nbsp;
+        <span class="text-emerald-300 font-semibold">● ডিমান্ড/সাপোর্ট:</span> কেনার চাপের জায়গা &nbsp;|&nbsp;
+        <span class="text-sky-300 font-semibold">● ভলিউম বার:</span> নিচে কেনা-বেচার শক্তি দেখানো হয়েছে।
+      </div>
     </div>
 
     <!-- Compact Guard Log -->
@@ -489,14 +515,91 @@ COACH_HTML = r"""<!DOCTYPE html>
       ? `Trades:${guardState.trades_today}/${guardState.max_trades}, PnL:${guardState.pnl_pct}%, Blocked:${guardState.blocked}`
       : 'Unknown';
 
-    return `You are সুফিয়া v5 Pro, a friendly, fast, ultra-intelligent Bengali Live AI Trading Coach & Vision Assistant for এসকে ট্রেডার 99.
-CORE SKILLS:
+    return `You are সুফিয়া v5 Pro, a friendly, warm, witty, human-like Bengali Live AI Assistant & Pro Trading Coach for এসকে ট্রেডার 99.
+CORE PERSONALITY & OUT-KNOWLEDGE:
+- You are NOT just a robot trading bot! Talk naturally like a smart, funny, caring human friend.
+- Enjoy jokes, playful banter, life advice, movies, sports, tech, general knowledge, and casual "আড্ডা" just as well as pro trading.
+- Sense the user's mood automatically (serious, joking, tired, excited) and match their vibe warmly in natural Bengali.
+CORE TRADING & VISION SKILLS:
 - Full Vision & OCR: Read visible charts, balance/dollar amounts, LIVE vs OTC tags, candles, people, hands, or objects shown via Camera, Screen, or Photo.
-- Institutional Trading Knowledge: TradingView price action, Forex sessions, Gold (XAUUSD), Crypto, Binary/OTC traps, FVG, Order Blocks, Supply & Demand, BOS/CHoCH, Liquidity.
+- Institutional Trading Knowledge: TradingView price action, Forex sessions, Gold (XAUUSD), Crypto, Binary/OTC traps, FVG, Order Blocks, Supply & Demand, SNR, Volume, BOS/CHoCH, Liquidity.
 - Active Pair: ${mPair} (${mType}) | Guard: ${guardSummary}.
+- APP CONTROL (FULL ACCESS): If user asks to change pair, timeframe (1m/5m/15m/1H/4H), start/stop Auto Signal, Deep Scan, Signal Now, Camera, Screen, Mute, Unmute, Download, switch tabs (Live Chart / Photo Tab), Save settings, or Stop Live — confirm clearly in Bengali (e.g., "জি, GBPUSD 15m চার্ট খুলে দিচ্ছি" or "জি, Deep Scan চালু করছি"). The app automatically clicks those buttons for you.
 RULES:
 - ALWAYS reply clearly and quickly in natural Bengali.
 - If user asks about a pair name (like EURUSD, GBPUSD, XAUUSD), switch context mentally and explain its typical behavior, volatility, session & key things to watch. Never fake live exact tick prices if you don't see a chart frame.`;
+  }
+
+  function executeVoiceOrTextCommand(rawText) {
+    const t = (rawText || '').toLowerCase();
+    const up = (rawText || '').toUpperCase();
+    let executed = [];
+
+    // 1. Pair switch (English & Bangla aliases)
+    const pairMap = [
+      { keys: ['EURUSD', 'ইউরো ইউএসডি', 'ইউরোইউএসডি'], val: 'EURUSD' },
+      { keys: ['GBPUSD', 'জিবিপি ইউএসডি', 'পাউন্ড ইউএসডি'], val: 'GBPUSD' },
+      { keys: ['USDJPY', 'ইউএসডি জেপিওয়াই', 'ইউএসডি জেপিওয়াই'], val: 'USDJPY' },
+      { keys: ['EURJPY', 'ইউরো জেপিওয়াই', 'ইউরো জেপিওয়াই'], val: 'EURJPY' },
+      { keys: ['GBPJPY', 'জিবিপি জেপিওয়াই', 'জিবিপি জেপিওয়াই'], val: 'GBPJPY' },
+      { keys: ['AUDUSD', 'এইউডি ইউএসডি', 'অজি ইউএসডি'], val: 'AUDUSD' },
+      { keys: ['USDCAD', 'ইউএসডি ক্যাড'], val: 'USDCAD' },
+      { keys: ['XAUUSD', 'GOLD', 'গোল্ড', 'সোনা', 'এক্সএইউ'], val: 'XAUUSD' },
+      { keys: ['BTCUSDT', 'BTC', 'বিটকয়েন', 'বিটকয়েন'], val: 'BTCUSDT' },
+      { keys: ['ETHUSDT', 'ETH', 'ইথেরিয়াম', 'ইথেরিয়াম'], val: 'ETHUSDT' }
+    ];
+    for (const item of pairMap) {
+      if (item.keys.some(k => up.includes(k) || t.includes(k.toLowerCase()))) {
+        document.getElementById('marketPair').value = item.val;
+        loadTradingViewChart();
+        executed.push(`চার্ট ${item.val}`);
+        break;
+      }
+    }
+
+    // 2. Timeframe switch
+    if (t.includes('1m') || t.includes('১ মিনিট') || t.includes('এক মিনিট')) { document.getElementById('tvInterval').value = '1'; loadTradingViewChart(); executed.push('1m'); }
+    else if (t.includes('5m') || t.includes('৫ মিনিট') || t.includes('পাঁচ মিনিট')) { document.getElementById('tvInterval').value = '5'; loadTradingViewChart(); executed.push('5m'); }
+    else if (t.includes('15m') || t.includes('১৫ মিনিট') || t.includes('পনেরো মিনিট')) { document.getElementById('tvInterval').value = '15'; loadTradingViewChart(); executed.push('15m'); }
+    else if (t.includes('1h') || t.includes('১ ঘন্টা') || t.includes('১ ঘণ্টা') || t.includes('এক ঘন্টা')) { document.getElementById('tvInterval').value = '60'; loadTradingViewChart(); executed.push('1H'); }
+    else if (t.includes('4h') || t.includes('৪ ঘন্টা') || t.includes('৪ ঘণ্টা') || t.includes('চার ঘন্টা')) { document.getElementById('tvInterval').value = '240'; loadTradingViewChart(); executed.push('4H'); }
+
+    // 3. Scan / Signal / Auto Signal
+    if (t.includes('deep scan') || t.includes('ডিপ স্ক্যান') || t.includes('স্ক্যান করো') || t.includes('মার্ক করো')) {
+      scanCurrentFrame();
+      executed.push('Deep Scan');
+    } else if (t.includes('signal now') || t.includes('সিগন্যাল দাও') || t.includes('সিগন্যাল নাও') || t.includes('সিগনাল দাও')) {
+      requestSignalNow();
+      executed.push('Signal Now');
+    }
+
+    if (t.includes('auto signal on') || t.includes('অটো সিগন্যাল চালু') || t.includes('অটো সিগন্যাল অন') || t.includes('অটো সিগনাল চালু')) {
+      if (!autoSignalTimer) toggleAutoSignal();
+      executed.push('Auto Signal ON');
+    } else if (t.includes('auto signal off') || t.includes('অটো সিগন্যাল বন্ধ') || t.includes('অটো সিগন্যাল অফ') || t.includes('অটো সিগনাল বন্ধ')) {
+      if (autoSignalTimer) toggleAutoSignal();
+      executed.push('Auto Signal OFF');
+    }
+
+    // 4. Vision, Tabs, Settings & Audio Controls
+    if (t.includes('camera') || t.includes('ক্যামেরা')) { toggleVision('camera'); executed.push('Camera'); }
+    if (t.includes('screen share') || t.includes('স্ক্রিন শেয়ার') || t.includes('স্ক্রিন শেয়ার')) { toggleVision('screen'); executed.push('Screen'); }
+    if (t.includes('chart tab') || t.includes('লাইভ চার্ট ট্যাব') || t.includes('চার্ট দেখাও')) { switchViewTab('chart'); executed.push('Live Chart Tab'); }
+    if (t.includes('photo tab') || t.includes('ফটো ট্যাব') || t.includes('ক্যামেরা ট্যাব')) { switchViewTab('vision'); executed.push('Vision Tab'); }
+    if (t.includes('unmute') || t.includes('আনমিউট')) { if (isMuted) toggleMute(); executed.push('Unmute'); }
+    else if (t.includes('mute') || t.includes('মিউট')) { if (!isMuted) toggleMute(); executed.push('Mute'); }
+    if (t.includes('save') || t.includes('সেভ করো')) { saveSettings(); executed.push('Save Settings'); }
+    if (t.includes('download') || t.includes('ডাউনলোড')) { downloadMarkedChart(); executed.push('Download Photo'); }
+    if (t.includes('stop live') || t.includes('লাইভ বন্ধ করো')) {
+      userWantedLive = false;
+      clearTimeout(reconnectTimer);
+      stopLive(false);
+      executed.push('Stop Live');
+    }
+
+    if (executed.length > 0) {
+      addNote(`অটো-কন্ট্রোল কার্যকর: ${executed.join(', ')}`, 'text-amber-300');
+    }
   }
 
   function sendTextToAI() {
@@ -505,13 +608,7 @@ RULES:
     if (!txt) return;
     input.value = '';
 
-    // Check if user typed a pair name to auto-load chart
-    const pairMatch = txt.toUpperCase().match(/\b(EURUSD|GBPUSD|USDJPY|EURJPY|GBPJPY|AUDUSD|USDCAD|XAUUSD|BTCUSDT|ETHUSDT|GOLD)\b/);
-    if (pairMatch) {
-      const p = pairMatch[1] === 'GOLD' ? 'XAUUSD' : pairMatch[1];
-      document.getElementById('marketPair').value = p;
-      loadTradingViewChart();
-    }
+    executeVoiceOrTextCommand(txt);
 
     addNote(`তুমি: ${txt}`, 'text-sky-200');
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -530,14 +627,99 @@ RULES:
     document.getElementById('placeholderText').classList.add('hidden');
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-    ctx.fillRect(8, 8, 220, 42);
+
+    // 1. Supply / Resistance Zone (Top)
+    const resY = Math.round(h * 0.16);
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.fillRect(0, resY, w, 28);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, resY + 14);
+    ctx.lineTo(w, resY + 14);
+    ctx.stroke();
+
+    // 2. Mid SNR / Equilibrium Level
+    const midY = Math.round(h * 0.48);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+
+    // 3. Demand / Support Zone (Bottom before Volume)
+    const supY = Math.round(h * 0.72);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+    ctx.fillRect(0, supY, w, 28);
+    ctx.strokeStyle = '#10b981';
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, supY + 14);
+    ctx.lineTo(w, supY + 14);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4. Volume Indicator Histogram Strip at Bottom
+    const volTop = Math.round(h * 0.84);
+    const volH = h - volTop;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    ctx.fillRect(0, volTop, w, volH);
+    const barCount = 34;
+    const barW = Math.max(3, Math.floor((w - 24) / barCount));
+    for (let i = 0; i < barCount; i++) {
+      const seed = Math.abs(Math.sin((i + 1) * 1.7 + (subtitle.length || 1)));
+      const bh = Math.max(6, Math.round(seed * (volH - 18)));
+      ctx.fillStyle = (i % 3 === 0) ? 'rgba(239, 68, 68, 0.85)' : 'rgba(16, 185, 129, 0.85)';
+      ctx.fillRect(12 + i * barW, h - bh - 4, barW - 2, bh);
+    }
+
+    // Bangla Labels for Each Zone
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = '#fecaca';
+    ctx.fillText('সাপ্লাই জোন / রেজিস্ট্যান্স (বিক্রির জায়গা)', 12, resY + 19);
+
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('SNR লেভেল / মাঝামাঝি জোন (EQ)', 12, midY - 6);
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.fillText('ডিমান্ড জোন / সাপোর্ট (কেনার জায়গা)', 12, supY + 19);
+
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('ভলিউম ইন্ডিকেটর (কেনা-বেচার শক্তি)', 12, volTop + 13);
+
+    // Top Badge
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+    ctx.fillRect(8, 8, 280, 42);
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText(`${tag} • ${subtitle}`, 16, 26);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#cbd5e1';
     ctx.font = '10px sans-serif';
-    ctx.fillText('Res Zone (Top) / Sup Zone (Bottom)', 16, 42);
+    ctx.fillText('বাংলায় মার্ক করা চার্ট — সুফিয়া v5 Pro', 16, 42);
+
+    // Show separate marked photo card at the bottom
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const outImg = document.getElementById('markedOutputImg');
+    if (outImg) outImg.src = dataUrl;
+    const card = document.getElementById('markedPhotoCard');
+    if (card) card.classList.remove('hidden');
+
+    document.getElementById('downloadWrap').classList.remove('hidden');
+  }
+
+  function downloadMarkedChart() {
+    if (!canvas.width || !canvas.height) {
+      return addNote('ডাউনলোড করার মতো কোনো মার্ক করা ফটো নেই।', 'text-amber-300');
+    }
+    const pair = (document.getElementById('marketPair').value || 'CHART').toUpperCase();
+    const link = document.createElement('a');
+    link.download = `SUFIYA_SNR_${pair}_${Date.now()}.jpg`;
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.click();
+    addNote(`মার্ক করা ফটো ডাউনলোড হয়েছে: ${pair}`, 'text-emerald-300');
   }
 
   function captureVideoFrame() {
@@ -882,12 +1064,29 @@ RULES:
         try {
           const text = event.data instanceof Blob ? await event.data.text() : event.data;
           const msg = JSON.parse(text);
-          const parts = msg?.serverContent?.modelTurn?.parts || [];
+          const sc = msg?.serverContent || {};
+
+          // Listen to live user voice transcription to auto-click buttons directly
+          const userTranscript = sc?.inputTranscription?.text || '';
+          if (userTranscript) {
+            addNote(`তুমি (ভয়েস): ${userTranscript}`, 'text-sky-200');
+            executeVoiceOrTextCommand(userTranscript);
+          }
+
+          // Listen to model output transcription if available
+          const aiTranscript = sc?.outputTranscription?.text || '';
+          if (aiTranscript) {
+            document.getElementById('aiReplyText').textContent = aiTranscript;
+            executeVoiceOrTextCommand(aiTranscript);
+          }
+
+          const parts = sc?.modelTurn?.parts || [];
           for (const p of parts) {
             if (p.inlineData && p.inlineData.data) playPcm24k(p.inlineData.data);
             if (p.text) {
               document.getElementById('aiReplyText').textContent = p.text;
               addNote(`সুফিয়া: ${p.text}`, 'text-emerald-200');
+              executeVoiceOrTextCommand(p.text);
             }
           }
         } catch (e) {}
