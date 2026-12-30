@@ -586,7 +586,8 @@ You are an ELITE Bengali Live AI Trading Strategist, Smart Money Analyst, Chart 
 CRITICAL SPEED & ACCURACY RULES:
 - Reply INSTANTLY and SHORT (1-2 crisp sentences max, zero filler, no intro fluff).
 - Answer directly based on what the user said or showed.
-- ANTI-HALLUCINATION RULE: NEVER guess or invent a pair name, trend, or CALL/PUT signal if you did NOT receive a clear chart scan result! If unsure, say: "চার্টের পরিষ্কার স্ক্যান পাইনি, দয়া করে আবার Chart Photo দিন বা Screen Share চালু করুন।"
+- GENERAL & CHART VISION RULE: You can see charts AND everyday objects (human face, hand gestures, room, food, notes). If the user shows a hand, person, or object in the camera/photo, describe it accurately in friendly Bengali. If it's a chart, analyze it strictly from the scan.
+- ANTI-HALLUCINATION RULE: NEVER guess or invent a pair name, trend, or CALL/PUT signal if you did NOT receive a clear chart scan result!
 - AUTOMATIC TONE DETECTION: Sense automatically if the user is serious, joking, or playfully roasting.
 - Active Market: ${mType} | Asset: ${mPair} | Guard Status: ${guardSummary}.
 
@@ -908,14 +909,20 @@ CHART VISION & SIGNAL FORMAT:
         visionStream.getVideoTracks()[0].onended = () => { if (visionStream) toggleVision(mode); };
 
         const canvas = document.getElementById('snapCanvas');
+        let lastLiveScan = 0;
         frameTimer = setInterval(() => {
           if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
-          canvas.width = Math.min(video.videoWidth, 800);
+          canvas.width = Math.min(video.videoWidth, 960);
           canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
           canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          const b64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
+          const b64 = canvas.toDataURL('image/jpeg', 0.72).split(',')[1];
           lastChartBase64 = b64;
-        }, 1800);
+          const now = Date.now();
+          if (now - lastLiveScan > 4000) {
+            lastLiveScan = now;
+            ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
+          }
+        }, 1500);
       } catch (err) {
         setStatus(mode === 'screen' ? 'এই ডিভাইসে Screen Share সাপোর্ট করছে না (Chart Photo বা Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।', 'text-amber-400');
       }
@@ -927,8 +934,8 @@ CHART VISION & SIGNAL FORMAT:
         setStatus('আগে Gemini API Key দিন।', 'text-red-400');
         return;
       }
-      setStatus(`${getAIName()} স্ক্রিনশট স্ক্যান করছে...`, 'text-sky-400');
-      addNote('স্ক্রিনশট স্ক্যান করা হচ্ছে...', 'text-sky-300');
+      setStatus(`${getAIName()} ছবি/চার্ট স্ক্যান করছে...`, 'text-sky-400');
+      addNote('ছবি/চার্ট স্ক্যান করা হচ্ছে...', 'text-sky-300');
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
@@ -937,7 +944,13 @@ CHART VISION & SIGNAL FORMAT:
             contents: [{
               parts: [
                 { inline_data: { mime_type: 'image/jpeg', data: base64 } },
-                { text: `${userPrompt}\nবাংলায় সংক্ষেপে (২-৩ লাইনের মধ্যে) স্পষ্ট করে বলো:\n1) মার্কেট ট্রেন্ড (Uptrend/Downtrend/Range)\n2) প্রাইস অ্যাকশন ও ক্যান্ডেল রিজেকশন\n3) Fair Value Gap (FVG) ও Supply/Demand জোন কোথায় আছে\n4) চার্ট হলে CALL/PUT/BUY/SELL বা WAIT সিগন্যাল।` }
+                { text: `${userPrompt}
+যদি ছবিতে কোনো **ট্রেডিং চার্ট (Forex/Binary/Gold/Crypto)** থাকে, তবে বাংলায় সংক্ষেপে (২-৩ লাইনে) স্পষ্ট বলো:
+1) পেয়ার ও মার্কেট ট্রেন্ড (Uptrend/Downtrend/Range)
+2) প্রাইস অ্যাকশন ও ক্যান্ডেল রিজেকশন
+3) Fair Value Gap (FVG) ও Supply/Demand জোন
+4) স্পষ্ট সিগন্যাল: CALL/PUT/BUY/SELL বা WAIT।
+আর যদি ছবিতে চার্ট না থেকে **মানুষ, হাত, মুখ, বা অন্য কোনো সাধারণ বস্তু** থাকে, তবে সরাসরি বাংলায় বলো ছবিতে কী দেখা যাচ্ছে (যেমন: কয়টা আঙুল/হাতের ইশারা, কী বস্তু বা মানুষের অবস্থা)।` }
               ]
             }]
           })
@@ -948,19 +961,7 @@ CHART VISION & SIGNAL FORMAT:
 
         document.getElementById('aiReplyText').textContent = text;
         addNote(`স্ক্যান রেজাল্ট: ${text}`, 'text-emerald-300');
-        setStatus(`${getAIName()} স্ক্রিনশট স্ক্যান শেষ করেছে।`, 'text-emerald-400');
-
-        if (text.includes('CALL') || text.includes('BUY')) setSignalUI('CALL / BUY', text.slice(0, 70));
-        else if (text.includes('PUT') || text.includes('SELL')) setSignalUI('PUT / SELL', text.slice(0, 70));
-        else setSignalUI('WAIT / INFO', text.slice(0, 70));
-
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          stopAudioOut();
-          window._clearReplyOnNext = true;
-          ws.send(JSON.stringify({
-            clientContent: {
-              turns: [{ role: 'user', parts: [{ text: `তুমি কোনো নিজস্ব আন্দাজ করবে না। নিচে যা লেখা আছে, শুধু সেটাই হুবহু বাংলায় এসকে ট্রেডার 99-কে পড়ে শোনাও:\n${text}` }] }],
-              turnComplete: true
+        setStatus(`${getAIName()} স্ক্যান শেষ করেছে।`, 'text-emerald-400');
             }
           }));
         } else {
@@ -997,7 +998,7 @@ CHART VISION & SIGNAL FORMAT:
           lastChartBase64 = base64;
           drawChartOverlay('PHOTO', document.getElementById('marketPair').value || 'CHART');
 
-          analyzeImageWithFlash(base64, 'এই স্ক্রিনশট/চার্টের ছবিটি ভালো করে দেখো এবং ভেতরে কী আছে তা স্পষ্ট বলো।');
+          analyzeImageWithFlash(base64, 'এই ছবিটি ভালো করে দেখো—চার্ট হলে বিশ্লেষণ করো, আর মানুষ/হাত/বস্তু হলে স্পষ্ট বলো কী দেখা যাচ্ছে।');
         };
         tempImg.src = reader.result;
       };
