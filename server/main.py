@@ -586,7 +586,7 @@ You are an ELITE Bengali Live AI Trading Strategist, Smart Money Analyst, Chart 
 CRITICAL SPEED & ACCURACY RULES:
 - Reply INSTANTLY and SHORT (1-2 crisp sentences max, zero filler, no intro fluff).
 - Answer directly based on what the user said or showed.
-- HONESTY RULE: If you don't know or chart isn't clear, honestly say: "এটা আমি নিশ্চিত না, আপনি আপডেট করে দিলে আমি শিখে নেবো।"
+- ANTI-HALLUCINATION RULE: NEVER guess or invent a pair name, trend, or CALL/PUT signal if you did NOT receive a clear chart scan result! If unsure, say: "চার্টের পরিষ্কার স্ক্যান পাইনি, দয়া করে আবার Chart Photo দিন বা Screen Share চালু করুন।"
 - AUTOMATIC TONE DETECTION: Sense automatically if the user is serious, joking, or playfully roasting.
 - Active Market: ${mType} | Asset: ${mPair} | Guard Status: ${guardSummary}.
 
@@ -913,9 +913,8 @@ CHART VISION & SIGNAL FORMAT:
           canvas.width = Math.min(video.videoWidth, 800);
           canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
           canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          const b64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
+          const b64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
           lastChartBase64 = b64;
-          ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
         }, 1800);
       } catch (err) {
         setStatus(mode === 'screen' ? 'এই ডিভাইসে Screen Share সাপোর্ট করছে না (Chart Photo বা Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।', 'text-amber-400');
@@ -960,7 +959,7 @@ CHART VISION & SIGNAL FORMAT:
           window._clearReplyOnNext = true;
           ws.send(JSON.stringify({
             clientContent: {
-              turns: [{ role: 'user', parts: [{ text: `এসকে ট্রেডার 99-কে শুধু নিচের চার্ট বিশ্লেষণটি সরাসরি বাংলায় পড়ে শোনাও। কোনো বাড়তি কথা বলবে না এবং কখনোই বলবে না যে তুমি দেখতে পাচ্ছো না:\n${text}` }] }],
+              turns: [{ role: 'user', parts: [{ text: `তুমি কোনো নিজস্ব আন্দাজ করবে না। নিচে যা লেখা আছে, শুধু সেটাই হুবহু বাংলায় এসকে ট্রেডার 99-কে পড়ে শোনাও:\n${text}` }] }],
               turnComplete: true
             }
           }));
