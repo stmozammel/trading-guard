@@ -679,26 +679,17 @@ CHART VISION & SIGNAL FORMAT:
       const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}. Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, key zone, confidence %.`;
 
       if (frame) {
-        ws.send(JSON.stringify({
-          clientContent: {
-            turns: [{
-              role: 'user',
-              parts: [
-                { inlineData: { mimeType: 'image/jpeg', data: frame } },
-                { text: prompt }
-              ]
-            }],
-            turnComplete: true
-          }
-        }));
-      } else {
+        ws.send(JSON.stringify({ realtimeInput: { video: { data: frame, mimeType: 'image/jpeg' } } }));
+      }
+      setTimeout(() => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({
           clientContent: {
             turns: [{ role: 'user', parts: [{ text: prompt }] }],
             turnComplete: true
           }
         }));
-      }
+      }, 120);
       drawChartOverlay('SCAN', `${mType} ${mPair}`);
       setSignalUI('SIGNAL GENERATED', `${mType} ${mPair} • ${nowTxt}`);
       addNote(`Instant Signal পাঠানো হয়েছে (${mType} ${mPair})।`, 'text-emerald-300');
@@ -958,18 +949,16 @@ CHART VISION & SIGNAL FORMAT:
           drawChartOverlay('PHOTO', document.getElementById('marketPair').value || 'CHART');
 
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-              clientContent: {
-                turns: [{
-                  role: 'user',
-                  parts: [
-                    { inlineData: { mimeType: 'image/jpeg', data: base64 } },
-                    { text: 'এই চার্টের ছবি দেখে দ্রুত ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স, রিজেকশন এবং সংক্ষেপে CALL/PUT/WAIT সিগন্যাল বলো।' }
-                  ]
-                }],
-                turnComplete: true
-              }
-            }));
+            ws.send(JSON.stringify({ realtimeInput: { video: { data: base64, mimeType: 'image/jpeg' } } }));
+            setTimeout(() => {
+              if (!ws || ws.readyState !== WebSocket.OPEN) return;
+              ws.send(JSON.stringify({
+                clientContent: {
+                  turns: [{ role: 'user', parts: [{ text: 'এই স্ক্রিনশট/চার্টের ছবিটি দেখো এবং ভেতরে কী আছে দ্রুত বলো। চার্ট হলে ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স এবং সংক্ষেপে CALL/PUT/WAIT বলো।' }] }],
+                  turnComplete: true
+                }
+              }));
+            }, 150);
             setStatus(`চার্ট ছবি ${getAIName()}-কে দ্রুত পাঠানো হয়েছে।`, 'text-emerald-400');
             addNote('চার্ট ছবি (কম্প্রেসড) পাঠানো হয়েছে।', 'text-emerald-300');
           } else {
