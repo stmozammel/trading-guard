@@ -679,17 +679,15 @@ CHART VISION & SIGNAL FORMAT:
       const prompt = `INSTANT SIGNAL REQUEST for ${mType} (${mPair}). Guard: ${guardSummary}. Reply in 1 fast line: CALL/PUT (Binary) or BUY/SELL (Forex/Crypto/Gold) or WAIT, expiry/SL, key zone, confidence %.`;
 
       if (frame) {
-        ws.send(JSON.stringify({ realtimeInput: { video: { data: frame, mimeType: 'image/jpeg' } } }));
-      }
-      setTimeout(() => {
-        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        analyzeImageWithFlash(frame, prompt);
+      } else {
         ws.send(JSON.stringify({
           clientContent: {
             turns: [{ role: 'user', parts: [{ text: prompt }] }],
             turnComplete: true
           }
         }));
-      }, 120);
+      }
       drawChartOverlay('SCAN', `${mType} ${mPair}`);
       setSignalUI('SIGNAL GENERATED', `${mType} ${mPair} • ${nowTxt}`);
       addNote(`Instant Signal পাঠানো হয়েছে (${mType} ${mPair})।`, 'text-emerald-300');
@@ -901,25 +899,66 @@ CHART VISION & SIGNAL FORMAT:
         visionMode = mode;
         img.classList.add('hidden');
         video.srcObject = visionStream;
-        await video.play().catch(() => {});
         video.classList.remove('hidden'); ph.classList.add('hidden');
-        document.getElementById('screenBtn').textContent = mode === 'screen' ? '⏹ Stop Screen' : '🖥️ Screen';
-        document.getElementById('camBtn').textContent = mode === 'camera' ? '⏹ Stop Cam' : '📷 Camera';
+        if (mode === 'screen') document.getElementById('screenBtn').textContent = '⏹ Stop Screen';
+        else document.getElementById('camBtn').textContent = '⏹ Stop Cam';
         visionStream.getVideoTracks()[0].onended = () => { if (visionStream) toggleVision(mode); };
 
         const canvas = document.getElementById('snapCanvas');
         frameTimer = setInterval(() => {
           if (!live || !ws || ws.readyState !== WebSocket.OPEN || !video.videoWidth) return;
-          canvas.width = Math.min(video.videoWidth, 640);
+          canvas.width = Math.min(video.videoWidth, 800);
           canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
           canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          const b64 = canvas.toDataURL('image/jpeg', 0.55).split(',')[1];
+          const b64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
           lastChartBase64 = b64;
           ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
-        }, 1200);
-        setStatus(mode === 'screen' ? 'লাইভ স্ক্রিন শেয়ার চালু হয়েছে।' : 'লাইভ ক্যামেরা চালু হয়েছে।', 'text-emerald-400');
+        }, 1800);
       } catch (err) {
-        setStatus('এই মোবাইল ব্রাউজারে Screen Share ব্লক আছে — 📸 Chart Photo বা 📷 Camera ব্যবহার করুন।', 'text-amber-400');
+        setStatus(mode === 'screen' ? 'এই ডিভাইসে Screen Share সাপোর্ট করছে না (Chart Photo বা Camera ব্যবহার করুন)।' : 'ক্যামেরা চালু করা যায়নি।', 'text-amber-400');
+      }
+    }
+
+    async function analyzeImageWithFlash(base64, userPrompt) {
+      const apiKey = document.getElementById('apiKey').value.trim();
+      if (!apiKey) {
+        setStatus('আগে Gemini API Key দিন।', 'text-red-400');
+        return;
+      }
+      setStatus(`${getAIName()} স্ক্রিনশট স্ক্যান করছে...`, 'text-sky-400');
+      addNote('স্ক্রিনশট স্ক্যান করা হচ্ছে...', 'text-sky-300');
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { inline_data: { mime_type: 'image/jpeg', data: base64 } },
+                { text: `${userPrompt}\nবাংলায় সংক্ষেপে (২ লাইনের মধ্যে) স্পষ্ট করে বলো ছবিতে কী আছে, ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স ও CALL/PUT/WAIT (যদি চার্ট হয়)।` }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error(data?.error?.message || 'ছবি থেকে তথ্য পাওয়া যায়নি');
+
+        document.getElementById('aiReplyText').textContent = text;
+        addNote(`স্ক্যান রেজাল্ট: ${text}`, 'text-emerald-300');
+        setStatus(`${getAIName()} স্ক্রিনশট স্ক্যান শেষ করেছে।`, 'text-emerald-400');
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text: `আমি একটি স্ক্রিনশট/চার্ট পাঠিয়েছি। ছবির বিশ্লেষণ হলো: "${text}"। এই বিশ্লেষণটি এসকে ট্রেডার 99-কে সংক্ষেপে নিজের কণ্ঠে দ্রুত পড়ে শোনাও।` }] }],
+              turnComplete: true
+            }
+          }));
+        }
+      } catch (err) {
+        setStatus(`স্ক্যান এরর: ${err.message}`, 'text-red-400');
+        addNote(`স্ক্যান ব্যর্থ: ${err.message}`, 'text-rose-300');
       }
     }
 
@@ -936,7 +975,7 @@ CHART VISION & SIGNAL FORMAT:
           canvas.width = Math.round(tempImg.width * scale);
           canvas.height = Math.round(tempImg.height * scale);
           canvas.getContext('2d').drawImage(tempImg, 0, 0, canvas.width, canvas.height);
-          const compressedUrl = canvas.toDataURL('image/jpeg', 0.65);
+          const compressedUrl = canvas.toDataURL('image/jpeg', 0.72);
 
           const img = document.getElementById('chartImg');
           const video = document.getElementById('previewVideo');
@@ -948,22 +987,7 @@ CHART VISION & SIGNAL FORMAT:
           lastChartBase64 = base64;
           drawChartOverlay('PHOTO', document.getElementById('marketPair').value || 'CHART');
 
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ realtimeInput: { video: { data: base64, mimeType: 'image/jpeg' } } }));
-            setTimeout(() => {
-              if (!ws || ws.readyState !== WebSocket.OPEN) return;
-              ws.send(JSON.stringify({
-                clientContent: {
-                  turns: [{ role: 'user', parts: [{ text: 'এই স্ক্রিনশট/চার্টের ছবিটি দেখো এবং ভেতরে কী আছে দ্রুত বলো। চার্ট হলে ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স এবং সংক্ষেপে CALL/PUT/WAIT বলো।' }] }],
-                  turnComplete: true
-                }
-              }));
-            }, 150);
-            setStatus(`চার্ট ছবি ${getAIName()}-কে দ্রুত পাঠানো হয়েছে।`, 'text-emerald-400');
-            addNote('চার্ট ছবি (কম্প্রেসড) পাঠানো হয়েছে।', 'text-emerald-300');
-          } else {
-            setStatus(`ছবি লোড হয়েছে — Start Live চাপলে ${getAIName()} বিশ্লেষণ করবে।`, 'text-sky-400');
-          }
+          analyzeImageWithFlash(base64, 'এই স্ক্রিনশট/চার্টের ছবিটি ভালো করে দেখো এবং ভেতরে কী আছে তা স্পষ্ট বলো।');
         };
         tempImg.src = reader.result;
       };
