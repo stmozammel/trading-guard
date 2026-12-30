@@ -594,7 +594,10 @@ USER TRAINED MEMORY (MUST FOLLOW):
 ${memory || 'None yet.'}
 
 DEEP PRO TRADING KNOWLEDGE (BINARY, OTC, FOREX, GOLD, CRYPTO):
-- Price Action & SMC: Order Blocks (OB), Fair Value Gaps (FVG), Liquidity Sweeps (BSL/SSL), Break of Structure (BOS), Change of Character (CHoCH), Supply/Demand zones, Round Numbers (.00/.50), Rejection Wicks (>60% wick), Pin Bar, Engulfing, Morning/Evening Star.
+- Market Structure & Trend: Uptrend (HH/HL), Downtrend (LH/LL), Ranging/Sideways market, Trendline breaks, BOS (Break of Structure), CHoCH (Change of Character).
+- Fair Value Gap (FVG / Imbalance): Bullish FVG (gap between candle 1 high & candle 3 low), Bearish FVG (gap between candle 1 low & candle 3 high), FVG mitigation/fill entries, and avoiding trades inside unfilled chop.
+- Price Action: Order Blocks (OB), Liquidity Sweeps (BSL/SSL), Round Numbers (.00/.50), Rejection Wicks (>60% wick), Pin Bar, Engulfing, Morning/Evening Star, Inside Bar breakout/fakeout.
+- Supply & Demand Zones: Fresh vs Tested Demand (strong rally base rally / drop base rally) and Supply (drop base drop / rally base drop), flipping S/D zones, sniper entries at zone retest.
 - Indicators: EMA 9/21/50 trend alignment, RSI (70/30 + Divergence), Bollinger Bands (squeeze & outer band rejection), MACD crossover/momentum.
 - Binary & OTC Mastery: 1m/3m/5m expiry timing based on candle momentum, avoiding news spikes, avoiding OTC weekend gaps/manipulation/flat-doji zones, payout vs breakeven math (80% payout needs >55.6% win rate), STRICT NO Martingale & NO revenge trading.
 - Multi-Market Sessions: Asian (range), London Open (expansion/sweep), NY Open & London/NY Overlap (highest volume for EURUSD/XAUUSD).
@@ -935,7 +938,7 @@ CHART VISION & SIGNAL FORMAT:
             contents: [{
               parts: [
                 { inline_data: { mime_type: 'image/jpeg', data: base64 } },
-                { text: `${userPrompt}\nবাংলায় সংক্ষেপে (২ লাইনের মধ্যে) স্পষ্ট করে বলো ছবিতে কী আছে, ট্রেন্ড, সাপোর্ট/রেজিস্ট্যান্স ও CALL/PUT/WAIT (যদি চার্ট হয়)।` }
+                { text: `${userPrompt}\nবাংলায় সংক্ষেপে (২-৩ লাইনের মধ্যে) স্পষ্ট করে বলো:\n1) মার্কেট ট্রেন্ড (Uptrend/Downtrend/Range)\n2) প্রাইস অ্যাকশন ও ক্যান্ডেল রিজেকশন\n3) Fair Value Gap (FVG) ও Supply/Demand জোন কোথায় আছে\n4) চার্ট হলে CALL/PUT/BUY/SELL বা WAIT সিগন্যাল।` }
               ]
             }]
           })
@@ -948,13 +951,19 @@ CHART VISION & SIGNAL FORMAT:
         addNote(`স্ক্যান রেজাল্ট: ${text}`, 'text-emerald-300');
         setStatus(`${getAIName()} স্ক্রিনশট স্ক্যান শেষ করেছে।`, 'text-emerald-400');
 
+        if (text.includes('CALL') || text.includes('BUY')) setSignalUI('CALL / BUY', text.slice(0, 70));
+        else if (text.includes('PUT') || text.includes('SELL')) setSignalUI('PUT / SELL', text.slice(0, 70));
+        else setSignalUI('WAIT / INFO', text.slice(0, 70));
+
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({
             clientContent: {
-              turns: [{ role: 'user', parts: [{ text: `আমি একটি স্ক্রিনশট/চার্ট পাঠিয়েছি। ছবির বিশ্লেষণ হলো: "${text}"। এই বিশ্লেষণটি এসকে ট্রেডার 99-কে সংক্ষেপে নিজের কণ্ঠে দ্রুত পড়ে শোনাও।` }] }],
+              turns: [{ role: 'user', parts: [{ text: `নিচের বিশ্লেষণটি তোমার নিজের চোখে দেখা তথ্য হিসেবে হুবহু বাংলায় এসকে ট্রেডার 99-কে সংক্ষেপে পড়ে শোনাও। কখনোই বলবে না যে তুমি চার্ট দেখতে পাচ্ছো না।\n\nবিশ্লেষণ: ${text}` }] }],
               turnComplete: true
             }
           }));
+        } else {
+          setStatus('স্ক্যান শেষ! ভয়েসে শুনতে চাইলে Start Live চালু রাখুন।', 'text-emerald-400');
         }
       } catch (err) {
         setStatus(`স্ক্যান এরর: ${err.message}`, 'text-red-400');
