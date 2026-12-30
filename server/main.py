@@ -956,9 +956,11 @@ CHART VISION & SIGNAL FORMAT:
         else setSignalUI('WAIT / INFO', text.slice(0, 70));
 
         if (ws && ws.readyState === WebSocket.OPEN) {
+          stopAudioOut();
+          window._clearReplyOnNext = true;
           ws.send(JSON.stringify({
             clientContent: {
-              turns: [{ role: 'user', parts: [{ text: `নিচের বিশ্লেষণটি তোমার নিজের চোখে দেখা তথ্য হিসেবে হুবহু বাংলায় এসকে ট্রেডার 99-কে সংক্ষেপে পড়ে শোনাও। কখনোই বলবে না যে তুমি চার্ট দেখতে পাচ্ছো না।\n\nবিশ্লেষণ: ${text}` }] }],
+              turns: [{ role: 'user', parts: [{ text: `এসকে ট্রেডার 99-কে শুধু নিচের চার্ট বিশ্লেষণটি সরাসরি বাংলায় পড়ে শোনাও। কোনো বাড়তি কথা বলবে না এবং কখনোই বলবে না যে তুমি দেখতে পাচ্ছো না:\n${text}` }] }],
               turnComplete: true
             }
           }));
@@ -1049,7 +1051,11 @@ CHART VISION & SIGNAL FORMAT:
         const outTxt = sc.outputTranscription?.text;
         if (outTxt) {
           const replyEl = document.getElementById('aiReplyText');
-          replyEl.textContent = `${replyEl.textContent === 'কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।' ? '' : replyEl.textContent}${outTxt}`;
+          if (window._clearReplyOnNext || replyEl.textContent === 'কথা বলুন বা Signal Now চাপুন — উত্তর এখানেও দেখাবে।') {
+            replyEl.textContent = '';
+            window._clearReplyOnNext = false;
+          }
+          replyEl.textContent += outTxt;
           if (outTxt.includes('CALL') || outTxt.includes('BUY')) setSignalUI('CALL / BUY', outTxt.trim());
           else if (outTxt.includes('PUT') || outTxt.includes('SELL')) setSignalUI('PUT / SELL', outTxt.trim());
         }
