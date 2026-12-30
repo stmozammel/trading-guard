@@ -1,6 +1,5 @@
 
 import os
-import json
 from typing import Dict, Any
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -95,30 +94,42 @@ COACH_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Live AI — সুফিয়া v3 | Trading Guard</title>
+  <title>Live AI — সুফিয়া v4 Pro | Trading Guard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { background: #070d19; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
-    .glass { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(51, 65, 85, 0.7); backdrop-filter: blur(10px); }
+    body { background: #060b16; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(51, 65, 85, 0.75); backdrop-filter: blur(12px); }
     .btn-primary { background: linear-gradient(135deg, #10b981, #059669); }
     .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); }
     .btn-info { background: linear-gradient(135deg, #6366f1, #4f46e5); }
     #previewCanvas { background: #020617; border: 1px solid #1e293b; border-radius: 12px; }
+    @keyframes logoPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      50% { transform: scale(1.08); box-shadow: 0 0 24px 6px rgba(56, 189, 248, 0.45); }
+    }
+    .ai-speaking { animation: logoPulse 1.1s infinite ease-in-out; border-color: #34d399 !important; }
+    .ai-scanning { animation: logoPulse 0.8s infinite ease-in-out; border-color: #38bdf8 !important; }
   </style>
 </head>
-<body class="min-h-screen p-3 pb-16">
-  <div class="max-w-md mx-auto space-y-3">
+<body class="min-h-screen p-3 pb-20">
+  <div class="max-w-lg mx-auto space-y-3">
 
-    <!-- Top Header -->
-    <div class="glass rounded-2xl p-3 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span id="connDot" class="w-3 h-3 rounded-full bg-slate-500"></span>
+    <!-- Top Header with Animated AI Logo -->
+    <div class="glass rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div id="aiLogo" class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-500 border-2 border-emerald-300/60 flex items-center justify-center font-black text-slate-950 text-sm shrink-0 select-none">
+          AI
+        </div>
         <div>
-          <div class="font-bold text-sm text-white">Live AI — সুফিয়া v3</div>
-          <div id="statusText" class="text-[11px] text-slate-400">অফ — Start Live চাপুন</div>
+          <div class="flex items-center gap-2">
+            <span id="connDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span class="font-bold text-sm text-white">সুফিয়া v4 Pro</span>
+            <span id="aiStateBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">IDLE</span>
+          </div>
+          <div id="statusText" class="text-[11px] text-slate-400">অফ — Start Live চাপুন (ব্যাকগ্রাউন্ডে অফ হবে না)</div>
         </div>
       </div>
-      <div id="guardBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+      <div id="guardBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
         Guard: ...
       </div>
     </div>
@@ -145,9 +156,9 @@ COACH_HTML = r"""<!DOCTYPE html>
           <option value="fast">⚡ Fast Scalper</option>
         </select>
         <select id="marketType" class="bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white outline-none">
+          <option value="TradingView/Forex">TradingView/Forex</option>
           <option value="Binary">Binary</option>
           <option value="OTC">OTC</option>
-          <option value="Forex">Forex</option>
           <option value="Gold">Gold (XAUUSD)</option>
           <option value="Crypto">Crypto</option>
         </select>
@@ -164,16 +175,15 @@ COACH_HTML = r"""<!DOCTYPE html>
 
     <!-- Vision / Preview Box -->
     <div class="glass rounded-2xl p-3 space-y-3">
-      <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 h-48 flex items-center justify-center">
+      <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 h-60 flex items-center justify-center">
         <video id="liveVideo" autoplay playsinline muted class="hidden"></video>
         <canvas id="previewCanvas" class="w-full h-full object-contain"></canvas>
         <div id="placeholderText" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 pointer-events-none">
-          <div class="text-emerald-400 font-bold text-sm">Binary Pro + All-Market Live Coach</div>
-          <div class="text-[11px] text-slate-400 mt-1">মোবাইল ব্রাউজারে Screen Share ব্লক হলে 📸 Chart Photo ব্যবহার করুন</div>
+          <div class="text-emerald-400 font-bold text-sm">Pro Chart OCR + SMC + All-Vision Coach</div>
+          <div class="text-[11px] text-slate-400 mt-1">ব্যালেন্স, LIVE/OTC, ক্যান্ডেল, FVG, সাপ্লাই-ডিমান্ড ও যেকোনো ছবি বিশ্লেষণ</div>
         </div>
       </div>
 
-      <!-- Main Controls -->
       <div class="grid grid-cols-3 gap-2">
         <button id="liveBtn" onclick="toggleLive()" class="btn-primary text-slate-950 font-bold py-2.5 rounded-full text-xs shadow-lg">
           🎙️ Start Live
@@ -209,25 +219,25 @@ COACH_HTML = r"""<!DOCTYPE html>
           </button>
         </div>
         <button onclick="scanCurrentFrame()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-1.5 rounded-full text-xs">
-          🔍 Scan Frame
+          🔍 Deep Scan
         </button>
       </div>
 
       <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-2.5 flex items-center gap-3">
-        <div id="signalBadge" class="bg-slate-800 text-amber-300 font-bold text-xs px-2.5 py-1.5 rounded-lg min-w-[92px] text-center leading-tight">
+        <div id="signalBadge" class="bg-slate-800 text-amber-300 font-bold text-xs px-2.5 py-1.5 rounded-lg min-w-[96px] text-center leading-tight">
           WAIT / NO-TRADE
         </div>
-        <div id="signalMeta" class="text-[11px] text-slate-400 truncate">চার্ট ছবি বা লাইভ ফ্রেম দিলে অটো সিগন্যাল ও বিশ্লেষণ দেখাবে...</div>
+        <div id="signalMeta" class="text-[11px] text-slate-400 truncate">চার্ট ছবি বা লাইভ ফ্রেম দিলে বিস্তারিত স্ক্যান ও সিগন্যাল দেখাবে...</div>
       </div>
 
       <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-        <div class="text-[10px] font-bold text-emerald-400 tracking-wider uppercase mb-1">LIVE TRANSCRIPT / SIGNAL</div>
-        <div id="aiReplyText" class="text-xs text-slate-200 leading-relaxed min-h-[40px] max-h-40 overflow-y-auto">
+        <div class="text-[10px] font-bold text-emerald-400 tracking-wider uppercase mb-1">LIVE TRANSCRIPT / FULL ANALYSIS</div>
+        <div id="aiReplyText" class="text-xs text-slate-200 leading-relaxed min-h-[56px] max-h-56 overflow-y-auto whitespace-pre-line">
           এখনো কোনো স্ক্যান বা কথা হয়নি।
         </div>
       </div>
 
-      <div id="notesBox" class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1 max-h-36 overflow-y-auto"></div>
+      <div id="notesBox" class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1 max-h-40 overflow-y-auto"></div>
     </div>
 
   </div>
@@ -245,10 +255,37 @@ COACH_HTML = r"""<!DOCTYPE html>
   let nextPlayTime = 0;
   let lastImageBase64 = null;
   let guardState = null;
+  let speakingTimeout = null;
 
   const videoEl = document.getElementById('liveVideo');
   const canvas = document.getElementById('previewCanvas');
   const ctx = canvas.getContext('2d');
+
+  function setAILogoState(mode) {
+    const logo = document.getElementById('aiLogo');
+    const badge = document.getElementById('aiStateBadge');
+    logo.classList.remove('ai-speaking', 'ai-scanning');
+    if (mode === 'speaking') {
+      logo.classList.add('ai-speaking');
+      badge.textContent = 'SPEAKING';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-300 font-bold';
+    } else if (mode === 'scanning') {
+      logo.classList.add('ai-scanning');
+      badge.textContent = 'SCANNING';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-900 text-sky-300 font-bold';
+    } else {
+      badge.textContent = 'IDLE';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300';
+    }
+  }
+
+  function triggerSpeakingPulse(durationMs = 1800) {
+    setAILogoState('speaking');
+    clearTimeout(speakingTimeout);
+    speakingTimeout = setTimeout(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) setAILogoState('idle');
+    }, durationMs);
+  }
 
   function getAIName() { return 'সুফিয়া'; }
 
@@ -332,16 +369,14 @@ COACH_HTML = r"""<!DOCTYPE html>
       ? `Trades:${guardState.trades_today}/${guardState.max_trades}, PnL:${guardState.pnl_pct}%, Blocked:${guardState.blocked}`
       : 'Unknown';
 
-    return `You are সুফিয়া (Sufiya), an ultra-fast, sharp, friendly Bengali Live AI Trading Coach & Visual Assistant for এসকে ট্রেডার 99.
-CORE TRADING KNOWLEDGE:
-- Markets: Binary Options (1m/5m expiry, OTC traps), Forex, Gold (XAUUSD), Crypto.
-- Smart Money & Price Action: Fair Value Gap (FVG), Order Blocks (OB), Liquidity Sweep, Break of Structure (BOS), CHoCH, Supply & Demand zones, Support/Resistance, Candlestick rejections, EMA 9/21, RSI, Bollinger Bands.
-- Always identify Market Trend (Uptrend / Downtrend / Ranging) clearly.
-GENERAL VISION RULE:
-- If the user shows a hand, person, room, or any non-chart object, describe clearly what you see in natural Bengali! Do NOT force a trading signal on non-chart images.
-CRITICAL SPEED & ACCURACY RULES:
-- Reply INSTANTLY and SHORT in natural Bengali (1-2 crisp sentences max).
-- ANTI-HALLUCINATION RULE: NEVER guess or invent a pair name, trend, or CALL/PUT signal if you did NOT receive a clear chart scan result!
+    return `You are সুফিয়া (Sufiya), an elite Bengali Live AI Trading Coach, OCR Reader & Visual Assistant for এসকে ট্রেডার 99.
+EXPERT TRADING & MARKET KNOWLEDGE:
+- TradingView / Forex / Gold (XAUUSD) / Crypto / Binary & OTC: Multi-timeframe bias, BOS, CHoCH, Order Blocks (OB), Fair Value Gap (FVG), Liquidity Sweeps, Supply & Demand zones, Candlestick psychology, EMA 9/21/50/200, RSI, MACD, Bollinger Bands, Risk/Reward.
+- OCR & Screen Reading: Read exact visible text, balances ($), LIVE vs OTC tags, asset names, timeframes, and timers.
+- General Vision: Describe any photo, hand, gesture, person, document, or object accurately in natural Bengali.
+CRITICAL RULES:
+- Stay persistent and concise in natural Bengali.
+- NEVER invent numbers, balances, or pairs not visible in the scan.
 - Active Market: ${mType} | Asset: ${mPair} | Guard Status: ${guardSummary}.`;
   }
 
@@ -349,34 +384,25 @@ CRITICAL SPEED & ACCURACY RULES:
     document.getElementById('placeholderText').classList.add('hidden');
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-    ctx.fillRect(8, 8, 220, 42);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.75)';
+    ctx.fillRect(8, 8, 250, 42);
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText(`${tag} • ${subtitle}`, 16, 26);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '10px sans-serif';
-    ctx.fillText('Res Zone (Top) / Sup Zone (Bottom)', 16, 42);
-
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
-    ctx.setLineDash([5, 5]);
-    ctx.beginPath(); ctx.moveTo(0, h * 0.25); ctx.lineTo(w, h * 0.25); ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
-    ctx.beginPath(); ctx.moveTo(0, h * 0.78); ctx.lineTo(w, h * 0.78); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.fillText('SMC / FVG / Supply-Demand Overlay', 16, 42);
   }
 
   function captureVideoFrame() {
     if (videoEl.readyState >= 2) {
-      const targetW = Math.min(videoEl.videoWidth || 640, 960);
-      const scale = targetW / (videoEl.videoWidth || 640);
-      const targetH = Math.round((videoEl.videoHeight || 480) * scale);
+      const targetW = Math.min(videoEl.videoWidth || 960, 1280);
+      const scale = targetW / (videoEl.videoWidth || 960);
+      const targetH = Math.round((videoEl.videoHeight || 720) * scale);
       canvas.width = targetW;
       canvas.height = targetH;
       ctx.drawImage(videoEl, 0, 0, targetW, targetH);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-      const b64 = dataUrl.split(',')[1];
+      const b64 = canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
       lastImageBase64 = b64;
       return b64;
     }
@@ -387,7 +413,7 @@ CRITICAL SPEED & ACCURACY RULES:
 
   async function callGeminiVisionWithRetry(apiKey, model, payload) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const maxAttempts = 3;
+    const maxAttempts = 2;
     let lastErr = '';
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -406,8 +432,7 @@ CRITICAL SPEED & ACCURACY RULES:
         const retryable = res.status === 429 || res.status === 503 || /high demand|overloaded|try again/i.test(lastErr);
         if (!retryable || attempt === maxAttempts) break;
       }
-      addNote(`${model} ব্যস্ত, পুনরায় চেষ্টা (${attempt}/${maxAttempts})...`, 'text-amber-300');
-      await sleep(900 * attempt);
+      await sleep(500 * attempt);
     }
     return { ok: false, error: lastErr };
   }
@@ -420,12 +445,10 @@ CRITICAL SPEED & ACCURACY RULES:
     }
     const mType = document.getElementById('marketType').value;
     const mPair = document.getElementById('marketPair').value || 'CHART';
-    const prompt = customPrompt || `ছবিটি খুব ভালোভাবে দেখো এবং সংক্ষেপে বাংলায় বলো ভেতরে কী আছে।
-- যদি ছবিতে মানুষ, হাত, আঙুল বা অন্য কোনো সাধারণ বস্তু থাকে, তবে পরিষ্কারভাবে বলে দাও কী দেখা যাচ্ছে।
-- আর যদি এটি ট্রেডিং চার্ট হয় (${mType} ${mPair}), তবে দ্রুত বলো:
-  1) পেয়ার ও ট্রেন্ড (Uptrend/Downtrend/Range)
-  2) প্রাইস অ্যাকশন, Fair Value Gap (FVG) ও Supply/Demand জোন
-  3) শেষে এক লাইনে সিগন্যাল: CALL/BUY বা PUT/SELL বা WAIT।`;
+    const prompt = customPrompt || `ছবিটি খুঁটিয়ে দেখো এবং স্পষ্ট বাংলায় সব তথ্য দাও:
+1) দৃশ্যমান লেখা (OCR): কোনো ব্যালেন্স/ডলার, অ্যাসেট নাম, টাইমফ্রেম, LIVE নাকি OTC লেখা থাকলে হুবহু বলো।
+2) চার্ট হলে: ট্রেন্ড (Uptrend/Downtrend/Range), ক্যান্ডেল স্ট্রাকচার, Fair Value Gap (FVG), Order Block/BOS, Supply & Demand জোন ও শেষে CALL/BUY বা PUT/SELL বা WAIT।
+3) চার্ট না হলে (মানুষ, হাত, বস্তু, স্ক্রিন): ভেতরে কী আছে স্পষ্টভাবে বলো।`;
 
     const payload = {
       contents: [{
@@ -434,28 +457,25 @@ CRITICAL SPEED & ACCURACY RULES:
           { inline_data: { mime_type: 'image/jpeg', data: base64 } }
         ]
       }],
-      generationConfig: { maxOutputTokens: 320, temperature: 0.25 }
+      generationConfig: { maxOutputTokens: 450, temperature: 0.2 }
     };
 
-    setStatus(`${getAIName()} ছবি স্ক্যান করছে...`, 'text-sky-400');
-    addNote('ছবি স্ক্যান করা হচ্ছে...', 'text-sky-300');
+    setAILogoState('scanning');
+    setStatus(`${getAIName()} ডিপ স্ক্যান করছে...`, 'text-sky-400');
+    addNote('ডিপ স্ক্যান শুরু হয়েছে...', 'text-sky-300');
 
     try {
-      const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+      const models = ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'];
       let result = null;
-
       for (const m of models) {
         result = await callGeminiVisionWithRetry(apiKey, m, payload);
         if (result.ok) break;
-        if (m !== models[models.length - 1]) {
-          addNote(`ব্যাকআপ মডেল (${models[models.length - 1]}) দিয়ে স্ক্যান হচ্ছে...`, 'text-sky-300');
-        }
       }
 
       if (!result || !result.ok) {
-        const errMsg = result?.error || 'অজানা এরর';
-        addNote(`স্ক্যান এরর: ${errMsg}`, 'text-red-400');
-        setStatus('সার্ভার ব্যস্ত—একটু পর আবার চাপুন।', 'text-amber-400');
+        setAILogoState('idle');
+        addNote(`স্ক্যান এরর: ${result?.error || 'অজানা এরর'}`, 'text-red-400');
+        setStatus('সার্ভার ব্যস্ত—আবার চাপুন।', 'text-amber-400');
         return;
       }
 
@@ -467,37 +487,38 @@ CRITICAL SPEED & ACCURACY RULES:
       const up = text.toUpperCase();
       if (up.includes('CALL') || up.includes('BUY')) setSignalUI('CALL / BUY', `${mType} • ${mPair}`);
       else if (up.includes('PUT') || up.includes('SELL')) setSignalUI('PUT / SELL', `${mType} • ${mPair}`);
-      else setSignalUI('SCAN DONE', `${mType} • ${mPair}`);
+      else setSignalUI('READ DONE', `${mType} • ${mPair}`);
 
       if (ws && ws.readyState === WebSocket.OPEN) {
+        triggerSpeakingPulse(3200);
         ws.send(JSON.stringify({
           clientContent: {
-            turns: [{ role: 'user', parts: [{ text: `এসকে ট্রেডার 99-কে শুধু নিচের বিশ্লেষণটি সরাসরি বাংলায় পড়ে শোনাও। কোনো বাড়তি কথা বলবে না:\n${text}` }] }],
+            turns: [{ role: 'user', parts: [{ text: `এসকে ট্রেডার 99-কে নিচের স্ক্যানের মূল বিষয়গুলো সংক্ষেপে বাংলায় পড়ে শোনাও:\n${text}` }] }],
             turnComplete: true
           }
         }));
       } else {
-        setStatus('স্ক্যান শেষ! ভয়েসে শুনতে চাইলে Start Live চালু রাখুন।', 'text-emerald-400');
+        setAILogoState('idle');
       }
     } catch (err) {
+      setAILogoState('idle');
       addNote(`স্ক্যান সমস্যা: ${err.message}`, 'text-red-400');
-      setStatus('স্ক্যান করতে সমস্যা হয়েছে।', 'text-red-400');
     }
   }
 
   function scanCurrentFrame() {
     const b64 = captureVideoFrame();
-    if (!b64) return addNote('কোনো ছবি বা লাইভ ফ্রেম নেই। আগে Screen/Camera চালু করুন বা Chart Photo দিন।', 'text-amber-300');
+    if (!b64) return addNote('কোনো ছবি বা লাইভ ফ্রেম নেই।', 'text-amber-300');
     analyzeImageWithFlash(b64);
   }
 
   function requestSignalNow() {
     const b64 = captureVideoFrame();
-    if (!b64) return addNote('সিগন্যালের জন্য আগে Screen/Camera চালু করুন বা Chart Photo দিন।', 'text-amber-300');
+    if (!b64) return addNote('আগে Screen/Camera চালু করুন বা Chart Photo দিন।', 'text-amber-300');
     const mType = document.getElementById('marketType').value;
     const mPair = document.getElementById('marketPair').value || 'CHART';
-    drawChartOverlay('SCAN', `${mType} ${mPair}`);
-    analyzeImageWithFlash(b64, `INSTANT SIGNAL for ${mType} (${mPair}). যদি চার্ট না হয় তবে সরাসরি কী দেখা যাচ্ছে বলো। আর চার্ট হলে বাংলায় সংক্ষেপে: ট্রেন্ড, FVG/Supply-Demand ও এক লাইনে CALL/BUY বা PUT/SELL বা WAIT বলো।`);
+    drawChartOverlay('PRO SCAN', `${mType} ${mPair}`);
+    analyzeImageWithFlash(b64, `PRO SIGNAL (${mType} ${mPair}): প্রথমে দৃশ্যমান ব্যালেন্স/LIVE-OTC/পেয়ার বলো, তারপর ট্রেন্ড, FVG, Supply-Demand ও এক লাইনে CALL/BUY বা PUT/SELL বা WAIT দাও।`);
   }
 
   function toggleAutoSignal() {
@@ -506,13 +527,13 @@ CRITICAL SPEED & ACCURACY RULES:
       clearInterval(autoSignalTimer);
       autoSignalTimer = null;
       btn.textContent = '⚡ Auto Signal: OFF';
-      addNote('Auto Signal বন্ধ করা হয়েছে।', 'text-slate-300');
+      addNote('Auto Signal বন্ধ হয়েছে।', 'text-slate-300');
     } else {
       autoSignalTimer = setInterval(() => {
         if (lastImageBase64 || videoEl.readyState >= 2) requestSignalNow();
       }, 12000);
       btn.textContent = '⚡ Auto Signal: ON';
-      addNote('Auto Signal চালু হয়েছে (প্রতি ১২ সেকেন্ডে)।', 'text-emerald-300');
+      addNote('Auto Signal চালু হয়েছে।', 'text-emerald-300');
     }
   }
 
@@ -523,14 +544,13 @@ CRITICAL SPEED & ACCURACY RULES:
     reader.onload = function(e) {
       const img = new Image();
       img.onload = function() {
-        const maxW = 960;
+        const maxW = 1280;
         const scale = Math.min(1, maxW / img.width);
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         drawChartOverlay('PHOTO', document.getElementById('marketPair').value || 'IMAGE');
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        const b64 = dataUrl.split(',')[1];
+        const b64 = canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
         lastImageBase64 = b64;
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }));
@@ -598,6 +618,7 @@ CRITICAL SPEED & ACCURACY RULES:
 
   function playPcm24k(base64) {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -615,6 +636,7 @@ CRITICAL SPEED & ACCURACY RULES:
     if (nextPlayTime < now) nextPlayTime = now;
     src.start(nextPlayTime);
     nextPlayTime += buffer.duration;
+    triggerSpeakingPulse(Math.max(900, buffer.duration * 1000));
   }
 
   function downsampleTo16k(float32, inputRate) {
@@ -622,9 +644,7 @@ CRITICAL SPEED & ACCURACY RULES:
     const ratio = inputRate / 16000;
     const outLen = Math.round(float32.length / ratio);
     const out = new Float32Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      out[i] = float32[Math.round(i * ratio)] || 0;
-    }
+    for (let i = 0; i < outLen; i++) out[i] = float32[Math.round(i * ratio)] || 0;
     return out;
   }
 
@@ -654,7 +674,7 @@ CRITICAL SPEED & ACCURACY RULES:
     const voice = document.getElementById('voiceName').value;
 
     setStatus('কানেক্ট হচ্ছে...', 'text-amber-400');
-    document.getElementById('connDot').className = 'w-3 h-3 rounded-full bg-amber-400 animate-pulse';
+    document.getElementById('connDot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
 
     try {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -670,21 +690,17 @@ CRITICAL SPEED & ACCURACY RULES:
             model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
             generationConfig: {
               responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
-              }
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
             },
-            systemInstruction: {
-              parts: [{ text: buildSystemPrompt() }]
-            }
+            systemInstruction: { parts: [{ text: buildSystemPrompt() }] }
           }
         }));
 
-        document.getElementById('connDot').className = 'w-3 h-3 rounded-full bg-emerald-400';
+        document.getElementById('connDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
         const btn = document.getElementById('liveBtn');
         btn.textContent = '⏹️ Stop Live';
         btn.className = 'btn-danger text-white font-bold py-2.5 rounded-full text-xs shadow-lg';
-        setStatus(`সুফিয়া (${voice}) কানেক্ট হয়েছে।`, 'text-emerald-400');
+        setStatus(`সুফিয়া (${voice}) লাইভ আছে।`, 'text-emerald-400');
         addNote(`লাইভ সেশন চালু (${voice})।`, 'text-emerald-300');
 
         try {
@@ -696,9 +712,7 @@ CRITICAL SPEED & ACCURACY RULES:
             const input = ev.inputBuffer.getChannelData(0);
             const down = downsampleTo16k(input, audioCtx.sampleRate);
             const b64 = floatToPcmBase64(down);
-            ws.send(JSON.stringify({
-              realtimeInput: { audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }
-            }));
+            ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } } }));
           };
           micSrc.connect(micProcessor);
           micProcessor.connect(audioCtx.destination);
@@ -713,24 +727,18 @@ CRITICAL SPEED & ACCURACY RULES:
           const msg = JSON.parse(text);
           const parts = msg?.serverContent?.modelTurn?.parts || [];
           for (const p of parts) {
-            if (p.inlineData && p.inlineData.data) {
-              playPcm24k(p.inlineData.data);
-            }
+            if (p.inlineData && p.inlineData.data) playPcm24k(p.inlineData.data);
             if (p.text) {
               document.getElementById('aiReplyText').textContent = p.text;
               addNote(`সুফিয়া: ${p.text}`, 'text-emerald-200');
+              triggerSpeakingPulse(2000);
             }
           }
         } catch (e) {}
       };
 
-      ws.onerror = () => {
-        addNote('WebSocket এরর হয়েছে। API Key চেক করুন।', 'text-red-400');
-      };
-
-      ws.onclose = () => {
-        stopLive(true);
-      };
+      ws.onerror = () => addNote('WebSocket এরর হয়েছে। API Key চেক করুন।', 'text-red-400');
+      ws.onclose = () => stopLive(true);
     } catch (err) {
       addNote(`লাইভ চালু করতে সমস্যা: ${err.message}`, 'text-red-400');
       stopLive(true);
@@ -742,12 +750,20 @@ CRITICAL SPEED & ACCURACY RULES:
     if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
     if (ws && !fromClose) { try { ws.close(); } catch (e) {} }
     ws = null;
-    document.getElementById('connDot').className = 'w-3 h-3 rounded-full bg-slate-500';
+    setAILogoState('idle');
+    document.getElementById('connDot').className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
     const btn = document.getElementById('liveBtn');
     btn.textContent = '🎙️ Start Live';
     btn.className = 'btn-primary text-slate-950 font-bold py-2.5 rounded-full text-xs shadow-lg';
     setStatus('অফ — Start Live চাপুন', 'text-slate-400');
   }
+
+  // ট্যাব/অ্যাপ বদলালে বা ছবি ডিলিট করতে গেলে লাইভ সেশন যেন বন্ধ না হয়
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  });
 
   loadSettings();
   refreshGuard();
