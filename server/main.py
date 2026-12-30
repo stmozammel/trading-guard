@@ -94,7 +94,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Live AI — সুফিয়া v5 Pro | TradingView + Guard</title>
+  <title>Live AI — সুফিয়া v1 (→ v153) | TradingView + Guard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <style>
@@ -124,7 +124,8 @@ COACH_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="flex items-center gap-2">
             <span id="connDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-            <span class="font-bold text-sm text-white">সুফিয়া v5 Pro</span>
+            <span class="font-bold text-sm text-white">সুফিয়া v1</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold">v1/153</span>
             <span id="speakTag" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">কথা বলছে...</span>
           </div>
           <div id="statusText" class="text-[11px] text-slate-400">অফ — Start Live চাপুন</div>
@@ -329,6 +330,7 @@ COACH_HTML = r"""<!DOCTYPE html>
   let userWantedLive = false;
   let reconnectTimer = null;
   let nextPlayTime = 0;
+  let activeAudioSources = [];
   let lastImageBase64 = null;
   let guardState = null;
 
@@ -515,7 +517,7 @@ COACH_HTML = r"""<!DOCTYPE html>
       ? `Trades:${guardState.trades_today}/${guardState.max_trades}, PnL:${guardState.pnl_pct}%, Blocked:${guardState.blocked}`
       : 'Unknown';
 
-    return `You are সুফিয়া v5 Pro, a friendly, warm, witty, human-like Bengali Live AI Assistant & Pro Trading Coach for এসকে ট্রেডার 99.
+    return `You are সুফিয়া v1 (upgrade path v1 to v153), a friendly, warm, witty, human-like Bengali Live AI Assistant & Pro Trading Coach for এসকে ট্রেডার 99.
 CORE PERSONALITY & OUT-KNOWLEDGE:
 - You are NOT just a robot trading bot! Talk naturally like a smart, funny, caring human friend.
 - Enjoy jokes, playful banter, life advice, movies, sports, tech, general knowledge, and casual "আড্ডা" just as well as pro trading.
@@ -589,7 +591,20 @@ RULES:
     if (t.includes('unmute') || t.includes('আনমিউট')) { if (isMuted) toggleMute(); executed.push('Unmute'); }
     else if (t.includes('mute') || t.includes('মিউট')) { if (!isMuted) toggleMute(); executed.push('Mute'); }
     if (t.includes('save') || t.includes('সেভ করো')) { saveSettings(); executed.push('Save Settings'); }
-    if (t.includes('download') || t.includes('ডাউনলোড')) { downloadMarkedChart(); executed.push('Download Photo'); }
+    if (t.includes('download') || t.includes('ডাউনলোড') || t.includes('ছবি সেভ') || t.includes('ফটো সেভ')) { downloadMarkedChart(); executed.push('Download Photo'); }
+
+    // Instant Stop Talking / Change Topic (Without disconnecting Live session)
+    if (
+      t.includes('থামো') || t.includes('থাম') || t.includes('চুপ') ||
+      t.includes('এই পর্যন্তই') || t.includes('এই বিষয় আর না') || t.includes('এই বিষয় আর না') ||
+      t.includes('আর দরকার নেই') || t.includes('অন্য বিষয়') || t.includes('অন্য বিষয়') ||
+      t.includes('stop talking') || t.includes('shut up') || t.includes('quiet') || t.includes('stop speaking')
+    ) {
+      stopAllAudioPlayback();
+      addNote('সুফিয়াকে কথার মাঝখানে থামানো হয়েছে।', 'text-amber-300');
+      executed.push('Stop Talking');
+    }
+
     if (t.includes('stop live') || t.includes('লাইভ বন্ধ করো')) {
       userWantedLive = false;
       clearTimeout(reconnectTimer);
@@ -607,11 +622,17 @@ RULES:
     const txt = input.value.trim();
     if (!txt) return;
     input.value = '';
-
+    addNote(`তুমি: ${txt}`, 'text-sky-200');
     executeVoiceOrTextCommand(txt);
 
-    addNote(`তুমি: ${txt}`, 'text-sky-200');
+    if (!navigator.onLine) {
+      setStatus('নেট প্রবলেম! ইন্টারনেট কানেকশন চেক করুন।', 'text-red-400');
+      addNote('নেট প্রবলেম: ইন্টারনেট বন্ধ থাকায় আপনার কথা সুফিয়ার কাছে পৌঁছায়নি।', 'text-red-400');
+      return;
+    }
+
     if (ws && ws.readyState === WebSocket.OPEN) {
+      setSpeakingUI(true);
       ws.send(JSON.stringify({
         clientContent: {
           turns: [{ role: 'user', parts: [{ text: txt }] }],
@@ -619,51 +640,77 @@ RULES:
         }
       }));
     } else {
-      addNote('লাইভ ভয়েস বন্ধ আছে — Start Live চাপলে মুখেও উত্তর দেবে।', 'text-amber-300');
+      addNote('লাইভ ভয়েস বন্ধ আছে বা নেট স্লো। দয়া করে Start Live চালু করুন।', 'text-amber-300');
     }
   }
 
-  function drawChartOverlay(tag, subtitle) {
+  function drawChartOverlay(tag, subtitle, levels = null) {
     document.getElementById('placeholderText').classList.add('hidden');
     const w = canvas.width;
     const h = canvas.height;
+    const volTop = Math.round(h * 0.84);
+    const volH = h - volTop;
 
-    // 1. Supply / Resistance Zone (Top)
-    const resY = Math.round(h * 0.16);
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
-    ctx.fillRect(0, resY, w, 28);
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(0, resY + 14);
-    ctx.lineTo(w, resY + 14);
-    ctx.stroke();
+    // Default fallback if AI hasn't returned custom coordinates yet
+    const resLevels = (levels && Array.isArray(levels.resistance) && levels.resistance.length)
+      ? levels.resistance : [18, 32];
+    const supLevels = (levels && Array.isArray(levels.support) && levels.support.length)
+      ? levels.support : [62, 74];
+    const eqLevel = (levels && typeof levels.mid === 'number') ? levels.mid : 48;
+
+    const toY = (pct) => Math.max(46, Math.min(volTop - 10, Math.round((pct / 100) * h)));
+
+    // 1. Dynamic Resistance / Supply Levels (Above current market)
+    resLevels.forEach((pct, idx) => {
+      const y = toY(pct);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.20)';
+      ctx.fillRect(0, y - 10, w, 20);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillStyle = '#fecaca';
+      ctx.fillText(`রেজিস্ট্যান্স R${idx + 1} (${Math.round(pct)}%)`, 12, y + 4);
+    });
 
     // 2. Mid SNR / Equilibrium Level
-    const midY = Math.round(h * 0.48);
+    const midY = toY(eqLevel);
     ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
     ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.moveTo(0, midY);
     ctx.lineTo(w, midY);
     ctx.stroke();
-
-    // 3. Demand / Support Zone (Bottom before Volume)
-    const supY = Math.round(h * 0.72);
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
-    ctx.fillRect(0, supY, w, 28);
-    ctx.strokeStyle = '#10b981';
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(0, supY + 14);
-    ctx.lineTo(w, supY + 14);
-    ctx.stroke();
     ctx.setLineDash([]);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('বর্তমান মার্কেট / SNR লেভেল (EQ)', 12, midY - 6);
+
+    // 3. Dynamic Support / Demand Levels (Below current market)
+    supLevels.forEach((pct, idx) => {
+      const y = toY(pct);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+      ctx.fillRect(0, y - 10, w, 20);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillText(`সাপোর্ট S${idx + 1} (${Math.round(pct)}%)`, 12, y + 4);
+    });
 
     // 4. Volume Indicator Histogram Strip at Bottom
-    const volTop = Math.round(h * 0.84);
-    const volH = h - volTop;
     ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
     ctx.fillRect(0, volTop, w, volH);
     const barCount = 34;
@@ -675,30 +722,19 @@ RULES:
       ctx.fillRect(12 + i * barW, h - bh - 4, barW - 2, bh);
     }
 
-    // Bangla Labels for Each Zone
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = '#fecaca';
-    ctx.fillText('সাপ্লাই জোন / রেজিস্ট্যান্স (বিক্রির জায়গা)', 12, resY + 19);
-
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText('SNR লেভেল / মাঝামাঝি জোন (EQ)', 12, midY - 6);
-
-    ctx.fillStyle = '#a7f3d0';
-    ctx.fillText('ডিমান্ড জোন / সাপোর্ট (কেনার জায়গা)', 12, supY + 19);
-
     ctx.fillStyle = '#7dd3fc';
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText('ভলিউম ইন্ডিকেটর (কেনা-বেচার শক্তি)', 12, volTop + 13);
 
     // Top Badge
     ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
-    ctx.fillRect(8, 8, 280, 42);
+    ctx.fillRect(8, 8, 290, 42);
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText(`${tag} • ${subtitle}`, 16, 26);
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '10px sans-serif';
-    ctx.fillText('বাংলায় মার্ক করা চার্ট — সুফিয়া v5 Pro', 16, 42);
+    ctx.fillText('মাল্টি-লেভেল SNR মার্ক — সুফিয়া v1 (→ v153)', 16, 42);
 
     // Show separate marked photo card at the bottom
     const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
@@ -775,7 +811,9 @@ RULES:
 1. ছবিতে কী আছে (চার্ট, স্ক্রিনশট, মানুষ, হাত, বা অন্য বস্তু)।
 2. দৃশ্যমান লেখা: LIVE নাকি OTC, ডলার ব্যালেন্স, পেয়ার/টাইমফ্রেম।
 3. চার্ট হলে: মার্কেট ট্রেন্ড, ক্যান্ডেল, FVG, Supply/Demand জোন ও সম্ভাব্য ঝুঁকি।
-4. শেষে এক লাইনে সিগন্যাল: CALL/BUY, PUT/SELL, বা WAIT।`;
+4. শেষে এক লাইনে সিগন্যাল: CALL/BUY, PUT/SELL, বা WAIT।
+5. একদম শেষ লাইনে চার্টের উপর থেকে নিচ পর্যন্ত (0 মানে একদম উপরে, 100 মানে একদম নিচে) আসল রেজিস্ট্যান্স, বর্তমান মার্কেট ও সাপোর্ট লেভেলগুলোর আনুমানিক পজিশন এই ফরম্যাটে দাও:
+LEVELS_JSON: {"resistance":[18,30],"mid":48,"support":[64,76]}`;
 
     const payload = {
       contents: [{
@@ -801,6 +839,20 @@ RULES:
       }
 
       const text = result.text;
+      // Extract dynamic SNR levels returned by AI and redraw the marked chart
+      const lvlMatch = text.match(/LEVELS_JSON:\s*(\{[^\n]+\})/);
+      if (lvlMatch && lastImageBase64) {
+        try {
+          const parsedLevels = JSON.parse(lvlMatch[1]);
+          const img = new Image();
+          img.onload = () => {
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            drawChartOverlay('AI SNR', `${mType} ${mPair}`, parsedLevels);
+          };
+          img.src = 'data:image/jpeg;base64,' + lastImageBase64;
+        } catch (e) {}
+      }
+
       document.getElementById('aiReplyText').textContent = text;
       addNote(`স্ক্যান সম্পন্ন (${mType} ${mPair})।`, 'text-emerald-300');
       setStatus(`${getAIName()} বিশ্লেষণ দিয়েছে।`, 'text-emerald-400');
@@ -941,6 +993,15 @@ RULES:
     addNote(isMuted ? 'মাইক মিউট করা হয়েছে।' : 'মাইক আনমিউট করা হয়েছে।', 'text-slate-300');
   }
 
+  function stopAllAudioPlayback() {
+    while (activeAudioSources.length > 0) {
+      const s = activeAudioSources.pop();
+      try { s.stop(); } catch (e) {}
+    }
+    if (audioCtx) nextPlayTime = audioCtx.currentTime;
+    setSpeakingUI(false);
+  }
+
   function playPcm24k(base64) {
     if (!audioCtx) return;
     setSpeakingUI(true);
@@ -956,6 +1017,10 @@ RULES:
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     src.connect(audioCtx.destination);
+    activeAudioSources.push(src);
+    src.onended = () => {
+      activeAudioSources = activeAudioSources.filter(x => x !== src);
+    };
 
     const now = audioCtx.currentTime;
     if (nextPlayTime < now) nextPlayTime = now;
@@ -1066,6 +1131,11 @@ RULES:
           const msg = JSON.parse(text);
           const sc = msg?.serverContent || {};
 
+          // Stop queued audio immediately if server reports user interrupted the model
+          if (sc?.interrupted) {
+            stopAllAudioPlayback();
+          }
+
           // Listen to live user voice transcription to auto-click buttons directly
           const userTranscript = sc?.inputTranscription?.text || '';
           if (userTranscript) {
@@ -1096,9 +1166,18 @@ RULES:
         stopLive(true);
         // Auto-reconnect if user didn't click Stop Live manually
         if (userWantedLive) {
-          setStatus('সংযোগ বিচ্ছিন্ন—পুনরায় কানেক্ট হচ্ছে...', 'text-amber-400');
+          const netMsg = !navigator.onLine
+            ? 'নেট প্রবলেম! ইন্টারনেট চলে গেছে—আবার কানেক্ট হওয়ার চেষ্টা চলছে...'
+            : 'সংযোগ বিচ্ছিন্ন বা নেট স্লো—পুনরায় কানেক্ট হচ্ছে...';
+          setStatus(netMsg, 'text-red-400');
+          addNote(netMsg, 'text-amber-300');
           reconnectTimer = setTimeout(() => connectLive(), 2000);
         }
+      };
+
+      ws.onerror = () => {
+        setStatus('নেট প্রবলেম! ভয়েস শুনতে বা পাঠাতে অসুবিধা হচ্ছে।', 'text-red-400');
+        addNote('নেটওয়ার্ক ত্রুটি: ইন্টারনেট দুর্বল হওয়ায় লাইভ অডিওতে সমস্যা হচ্ছে।', 'text-red-400');
       };
     } catch (err) {
       addNote(`লাইভ চালু করতে সমস্যা: ${err.message}`, 'text-red-400');
@@ -1107,6 +1186,7 @@ RULES:
   }
 
   function stopLive(fromClose = false) {
+    stopAllAudioPlayback();
     setSpeakingUI(false);
     if (!userWantedLive) {
       if (micProcessor) { micProcessor.disconnect(); micProcessor = null; }
@@ -1124,6 +1204,19 @@ RULES:
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => {});
+    }
+  });
+
+  // Network Health Listeners (Offline / Online alerts)
+  window.addEventListener('offline', () => {
+    setStatus('নেট প্রবলেম! আপনার ইন্টারনেট বন্ধ হয়ে গেছে।', 'text-red-400');
+    addNote('নেট প্রবলেম: ইন্টারনেট বন্ধ থাকায় ভয়েস শুনতে অসুবিধা হবে।', 'text-red-400');
+  });
+  window.addEventListener('online', () => {
+    setStatus('ইন্টারনেট ফিরে এসেছে। সুফিয়া প্রস্তুত।', 'text-emerald-400');
+    addNote('নেটওয়ার্ক ঠিক হয়েছে! আবার স্বাভাবিকভাবে কথা বলুন।', 'text-emerald-300');
+    if (userWantedLive && (!ws || ws.readyState !== WebSocket.OPEN)) {
+      connectLive();
     }
   });
 
