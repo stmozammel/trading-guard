@@ -499,4 +499,635 @@ COACH_HTML = r"""<!DOCTYPE html>
 
 <script>
   let ws = null;
-  let
+  let userWantsLive = false;
+  let isMuted = false;
+  let mediaStream = null;
+  let micStream = null;
+  let audioCtx = null;
+  let micProcessor = null;
+  let nextPlayTime = 0;
+  let activeAudioSources = [];
+  let frameTimer = null;
+  let autoSigTimer = null;
+  let autoSigOn = false;
+  let lastImageBase64 = "";
+  let lastImageMime = "image/jpeg";
+  let lastMarkedDataUrl = "";
+  let reconnectTimer = null;
+  let currentAiTurnText = "";
+  let lastCmdTime = 0;
+  let lastCmdText = "";
+
+  function logMsg(msg, color = "text-slate-400") {
+    const box = document.getElementById("logBox");
+    if (!box) return;
+    const t = new Date().toLocaleTimeString();
+    const div = document.createElement("div");
+    div.className = color;
+    div.textContent = `[${t}] ${msg}`;
+    box.prepend(div);
+  }
+
+  function setStatus(text, dotClass = "bg-slate-500") {
+    document.getElementById("statusText").textContent = text;
+    document.getElementById("connDot").className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+  }
+
+  function setSpeaking(speaking) {
+    const logo = document.getElementById("aiLogo");
+    const tag = document.getElementById("speakTag");
+    const wave = document.getElementById("voiceWave");
+    if (speaking) {
+      logo.classList.add("ai-speaking");
+      tag.textContent = "কথা বলছে...";
+      tag.classList.remove("hidden");
+      if (wave) { wave.classList.remove("hidden"); wave.classList.add("wave-active"); }
+    } else {
+      logo.classList.remove("ai-speaking");
+      tag.classList.add("hidden");
+      if (wave) { wave.classList.remove("wave-active"); wave.classList.add("hidden"); }
+    }
+  }
+
+  function setMicActivity(active) {
+    const wave = document.getElementById("voiceWave");
+    const tag = document.getElementById("speakTag");
+    if (activeAudioSources.length > 0) return;
+    if (active) {
+      if (wave) { wave.classList.remove("hidden"); wave.classList.add("wave-active"); }
+      tag.textContent = "শুনছে...";
+      tag.className = "text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold";
+    } else {
+      if (wave) { wave.classList.remove("wave-active"); wave.classList.add("hidden"); }
+      tag.classList.add("hidden");
+      tag.className = "hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold";
+    }
+  }
+
+  function saveSettings() {
+    localStorage.setItem("sufia_api_key", document.getElementById("apiKeyInput").value.trim());
+    localStorage.setItem("sufia_voice", document.getElementById("voiceSelect").value);
+    localStorage.setItem("sufia_style", document.getElementById("styleSelect").value);
+    localStorage.setItem("sufia_pair", document.getElementById("pairInput").value.trim().toUpperCase());
+    logMsg("সেটিংস সেভ করা হয়েছে।", "text-emerald-400");
+  }
+
+  function loadSettings() {
+    const k = localStorage.getItem("sufia_api_key") || "";
+    const v = localStorage.getItem("sufia_voice") || "Kore";
+    const s = localStorage.getItem("sufia_style") || "Calm Coach";
+    const p = localStorage.getItem("sufia_pair") || "EURUSD";
+    document.getElementById("apiKeyInput").value = k;
+    document.getElementById("voiceSelect").value = v;
+    document.getElementById("styleSelect").value = s;
+    document.getElementById("pairInput").value = p;
+  }
+
+  async function refreshGuard() {
+    try {
+      const r = await fetch("/api/status");
+      const d = await r.json();
+      const b = document.getElementById("guardBadge");
+      const tradesEl = document.getElementById("guardTradesVal");
+      const pnlEl = document.getElementById("guardPnlVal");
+      const consecEl = document.getElementById("guardConsecVal");
+      const blockAlert = document.getElementById("guardBlockAlert");
+      const blockReason = document.getElementById("guardBlockReason");
+
+      if (tradesEl) tradesEl.textContent = `${d.trades_today}/${d.max_trades}`;
+      if (pnlEl) {
+        pnlEl.textContent = `${d.pnl_pct}%`;
+        pnlEl.className = `text-sm font-bold ${d.pnl_pct < 0 ? "text-red-400" : "text-emerald-400"}`;
+      }
+      if (consecEl) consecEl.textContent = `${d.consecutive_losses}/${d.max_consec_losses}`;
+
+      if (d.blocked) {
+        b.className = "text-[10px] font-semibold px-2 py-1 rounded-full bg-red-900/70 text-red-200 border border-red-500 text-center";
+        b.textContent = `BLOCKED (${d.trades_today}/${d.max_trades})`;
+        if (blockAlert) blockAlert.classList.remove("hidden");
+        if (blockReason) blockReason.textContent = `🚫 ট্রেডিং ব্লক করা হয়েছে: ${d.block_reason}`;
+      } else {
+        b.className = "text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-900/60 text-emerald-200 border border-emerald-500/60 text-center";
+        b.textContent = `Guard: OK (${d.trades_today}/${d.max_trades} | ${d.pnl_pct}%)`;
+        if (blockAlert) blockAlert.classList.add("hidden");
+      }
+    } catch (e) {
+      document.getElementById("guardBadge").textContent = "Guard: ERR";
+    }
+  }
+
+  async function unlockGuard() {
+    const pin = document.getElementById("unlockPinInput").value.trim();
+    if (!pin) { logMsg("আনলক করতে পিন দিন।", "text-amber-400"); return; }
+    try {
+      const r = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        logMsg("ভুল পিন! আনলক হয়নি।", "text-red-400");
+        return;
+      }
+      document.getElementById("unlockPinInput").value = "";
+      logMsg("ডিসিপ্লিন গার্ড আনলক হয়েছে।", "text-emerald-400");
+      refreshGuard();
+    } catch (e) {
+      logMsg("আনলক এরর: " + e.message, "text-red-400");
+    }
+  }
+
+  async function resetDay() {
+    try {
+      await fetch("/api/reset_day", { method: "POST" });
+      logMsg("আজকের ডিসিপ্লিন ডেটা রিসেট করা হয়েছে।", "text-sky-400");
+      refreshGuard();
+    } catch (e) {
+      logMsg("রিসেট এরর: " + e.message, "text-red-400");
+    }
+  }
+
+  async function logTrade() {
+    const pnl = parseFloat(document.getElementById("pnlInput").value);
+    if (isNaN(pnl)) return;
+    const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
+    await fetch("/api/log_trade", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pnl_pct: pnl, pair })
+    });
+    document.getElementById("pnlInput").value = "";
+    logMsg(`ট্রেড লগ হয়েছে: ${pair} (${pnl}%)`, "text-sky-400");
+    refreshGuard();
+  }
+
+  function switchViewTab(tab) {
+    const chartBox = document.getElementById("chartTabBox");
+    const mediaBox = document.getElementById("mediaTabBox");
+    const chartBtn = document.getElementById("tabChartBtn");
+    const mediaBtn = document.getElementById("tabMediaBtn");
+    if (tab === "chart") {
+      chartBox.classList.remove("hidden");
+      mediaBox.classList.add("hidden");
+      chartBtn.className = "bg-emerald-600 text-white font-bold py-1.5 rounded-xl text-[11px]";
+      mediaBtn.className = "bg-slate-800 text-slate-300 font-semibold py-1.5 rounded-xl text-[11px]";
+    } else {
+      chartBox.classList.add("hidden");
+      mediaBox.classList.remove("hidden");
+      mediaBtn.className = "bg-emerald-600 text-white font-bold py-1.5 rounded-xl text-[11px]";
+      chartBtn.className = "bg-slate-800 text-slate-300 font-semibold py-1.5 rounded-xl text-[11px]";
+    }
+  }
+
+  function onPairPresetChange() {
+    const val = document.getElementById("pairPreset").value;
+    document.getElementById("pairInput").value = val;
+    loadTradingViewChart();
+  }
+
+  function mapToTVSymbol(pair) {
+    const p = (pair || "EURUSD").toUpperCase().replace("/", "").trim();
+    if (p.includes("BTC")) return `BINANCE:${p}`;
+    if (p.includes("ETH")) return `BINANCE:${p}`;
+    if (p.includes("XAU") || p.includes("GOLD")) return "OANDA:XAUUSD";
+    return `FX:${p}`;
+  }
+
+  function loadTradingViewChart() {
+    const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
+    const tf = document.getElementById("tfSelect").value || "5";
+    const container = document.getElementById("tv_chart_container");
+    container.innerHTML = "";
+    try {
+      new TradingView.widget({
+        autosize: true,
+        symbol: mapToTVSymbol(pair),
+        interval: tf,
+        timezone: "Asia/Dhaka",
+        theme: "dark",
+        style: "1",
+        locale: "en",
+        toolbar_bg: "#0f172a",
+        enable_publishing: false,
+        hide_side_toolbar: true,
+        allow_symbol_change: true,
+        container_id: "tv_chart_container"
+      });
+      switchViewTab("chart");
+      logMsg(`TradingView চার্ট লোড হয়েছে: ${pair} (${tf}m)`, "text-emerald-400");
+    } catch (e) {
+      logMsg("TradingView লোড এরর: " + e.message, "text-red-400");
+    }
+  }
+
+  function buildSystemPrompt() {
+    const style = document.getElementById("styleSelect").value;
+    const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
+    return `তুমি সুফিয়া v4 (v4/153) — একজন প্রাণবন্ত, হাসিখুশি, বুদ্ধিমান এবং মানুষের মতো রসবোধসম্পন্ন প্রো-লেভেল মেয়ে AI ট্রেডিং কোচ ও সেরা বন্ধু।
+তোমার কথা বলার ধরন: ${style}। বর্তমান চার্ট পেয়ার: ${pair}।
+তোমার প্রো ট্রেডিং নলেজ:
+- Supply & Demand, Multi-Level SNR (সাপোর্ট-রেজিস্ট্যান্স), SMC/ICT, BOS/CHoCH, FVG (Fair Value Gap), Order Block, Liquidity Sweep, Breaker Block, Candle Psychology, Trendline, Volume ও কঠোর Risk Management।
+অটো বাটন কন্ট্রোল নিয়ম:
+- ব্যবহারকারী যদি ক্যামেরা, স্ক্রিন শেয়ার, ফটো আপলোড, চার্ট স্ক্রিনশট/মার্ক, ডিপ স্ক্যান, সিগন্যাল, ডাউনলোড বা পেয়ার/টাইমফ্রেম বদলাতে বলে, তাহলে মুখে উত্তর দেওয়ার পাশাপাশি প্রয়োজনে বলবে "আমি এখন ক্যামেরা চালু করছি", "স্ক্রিন শেয়ার ওপেন করছি", "চার্ট ক্যাপচার ও মার্ক করছি", "ফটো ওপেন করছি" ইত্যাদি—সিস্টেম সাথে সাথে বাটন ক্লিক করে দেবে।
+নিয়ম:
+1. মানুষের মতো সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় কথা বলবে এবং কখনোই চুপ করে থাকবে না।
+2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা, রসিকতা বা যেকোনো সাধারণ বিষয়ে কথা বললে আন্তরিকভাবে জবাব দেবে।
+3. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বললে সাথে সাথে থেমে যাবে।
+4. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা স্পষ্ট দেখবে শুধু তাই বলবে।`;
+  }
+
+  function stopAllAudioPlayback() {
+    for (const src of activeAudioSources) {
+      try { src.stop(); } catch (e) {}
+    }
+    activeAudioSources = [];
+    if (audioCtx) nextPlayTime = audioCtx.currentTime;
+    setSpeaking(false);
+    logMsg("সুফিয়ার ভয়েস থামানো হয়েছে।", "text-amber-400");
+  }
+
+  function playPcm24k(base64Data) {
+    if (isMuted) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const bin = atob(base64Data);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+    const buf = audioCtx.createBuffer(1, float32.length, 24000);
+    buf.getChannelData(0).set(float32);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now;
+    src.start(nextPlayTime);
+    nextPlayTime += buf.duration;
+    activeAudioSources.push(src);
+    setSpeaking(true);
+    src.onended = () => {
+      activeAudioSources = activeAudioSources.filter(s => s !== src);
+      if (activeAudioSources.length === 0) setSpeaking(false);
+    };
+  }
+
+  async function toggleLive() {
+    if (userWantsLive) {
+      userWantsLive = false;
+      clearTimeout(reconnectTimer);
+      stopLiveInternal();
+      document.getElementById("liveBtn").textContent = "🎙️ Start Live";
+      document.getElementById("liveBtn").className = "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs";
+      setStatus("অফ — Start Live চাপুন", "bg-slate-500");
+      return;
+    }
+    const key = document.getElementById("apiKeyInput").value.trim();
+    if (!key) {
+      logMsg("আগে Gemini API Key দিয়ে Save চাপুন!", "text-amber-400");
+      return;
+    }
+    saveSettings();
+    userWantsLive = true;
+    document.getElementById("liveBtn").textContent = "⏹ Stop Live";
+    document.getElementById("liveBtn").className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs";
+    await startLiveInternal();
+  }
+
+  function stopLiveInternal() {
+    stopAllAudioPlayback();
+    if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
+    if (micProcessor) { try { micProcessor.disconnect(); } catch (e) {} micProcessor = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+  }
+
+  async function startLiveInternal() {
+    const key = document.getElementById("apiKeyInput").value.trim();
+    const voice = document.getElementById("voiceSelect").value;
+    setStatus("কানেক্ট হচ্ছে...", "bg-amber-400");
+
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+    } catch (e) {}
+
+    const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
+    ws = new WebSocket(url);
+
+    ws.onopen = async () => {
+      setStatus(`সুফিয়া v4 (${voice}) চালু আছে।`, "bg-emerald-400");
+      logMsg("সুফিয়া v4 লাইভ কানেক্ট হয়েছে।", "text-emerald-400");
+
+      const setupMsg = {
+        setup: {
+          model: "models/gemini-2.5-flash-native-audio-preview-12-2025",
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+            }
+          },
+          systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {}
+        }
+      };
+      ws.send(JSON.stringify(setupMsg));
+      await startMicStream();
+      startFrameLoop();
+
+      setTimeout(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: "user", parts: [{ text: "আমি অনলাইনে এসেছি। আমাকে বাংলায় ছোট করে সালাম দিয়ে বলো যে তুমি সুফিয়া v4 এবং এখন সব বাটন অটো ক্লিক করতে পারবে।" }] }],
+              turnComplete: true
+            }
+          }));
+        }
+      }, 600);
+    };
+
+    ws.onmessage = async (event) => {
+      try {
+        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+        const msg = JSON.parse(raw);
+        const sc = msg.serverContent;
+        if (!sc) return;
+
+        if (sc.interrupted) {
+          stopAllAudioPlayback();
+          currentAiTurnText = "";
+          return;
+        }
+
+        if (sc.inputTranscription && sc.inputTranscription.text) {
+          const userText = sc.inputTranscription.text.trim();
+          if (userText) {
+            logMsg("তুমি: " + userText, "text-sky-300");
+            executeVoiceOrTextCommand(userText, false);
+          }
+        }
+
+        if (sc.outputTranscription && sc.outputTranscription.text) {
+          currentAiTurnText += sc.outputTranscription.text;
+          document.getElementById("aiTranscript").textContent = currentAiTurnText;
+        }
+
+        if (sc.turnComplete) {
+          if (currentAiTurnText) {
+            executeAiAutoAction(currentAiTurnText);
+          }
+          currentAiTurnText = "";
+        }
+
+        if (sc.modelTurn && sc.modelTurn.parts) {
+          for (const part of sc.modelTurn.parts) {
+            if (part.inlineData && part.inlineData.data) {
+              playPcm24k(part.inlineData.data);
+            }
+            if (part.text) {
+              currentAiTurnText += part.text;
+              document.getElementById("aiTranscript").textContent = currentAiTurnText;
+            }
+          }
+        }
+      } catch (e) {}
+    };
+
+    ws.onerror = () => {
+      setStatus("নেট প্রবলেম হচ্ছে — ভয়েস শুনতে অসুবিধা হতে পারে", "bg-red-500");
+      logMsg("নেট প্রবলেম বা WebSocket এরর।", "text-red-400");
+    };
+
+    ws.onclose = () => {
+      ws = null;
+      if (userWantsLive) {
+        setStatus("নেট/সংযোগ বিচ্ছিন্ন — ২ সেকেন্ডে রিকানেক্ট হচ্ছে...", "bg-amber-400");
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => { if (userWantsLive) startLiveInternal(); }, 2000);
+      }
+    };
+  }
+
+  function executeAiAutoAction(aiText) {
+    const t = (aiText || "").toLowerCase();
+    if (/(ক্যামেরা চালু|ক্যামেরা ওপেন|ক্যামেরা খুলছি)/i.test(t)) startCamera();
+    else if (/(স্ক্রিন শেয়ার চালু|স্ক্রিন শেয়ার চালু|স্ক্রিন ওপেন)/i.test(t)) startScreenShare();
+    else if (/(চার্ট ক্যাপচার ও মার্ক|স্ক্রিনশট নিচ্ছি|সাপোর্ট.*মার্ক করছি)/i.test(t)) captureLiveChartAndMark();
+    else if (/(ফটো ওপেন|ফটো আপলোড ওপেন|গ্যালারি ওপেন)/i.test(t)) openPhotoPicker();
+    else if (/(ডাউনলোড করছি|ডাউনলোড করে দিচ্ছি)/i.test(t)) downloadMarkedChart();
+  }
+
+  async function startMicStream() {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      const src = ctx.createMediaStreamSource(micStream);
+      micProcessor = ctx.createScriptProcessor(1024, 1, 1);
+      src.connect(micProcessor);
+      micProcessor.connect(ctx.destination);
+      micProcessor.onaudioprocess = (e) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN || isMuted) return;
+        const input = e.inputBuffer.getChannelData(0);
+        let sum = 0;
+        const pcm16 = new Int16Array(input.length);
+        for (let i = 0; i < input.length; i++) {
+          const s = Math.max(-1, Math.min(1, input[i]));
+          sum += Math.abs(s);
+          pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        const avg = sum / input.length;
+        setMicActivity(avg > 0.025);
+        const bytes = new Uint8Array(pcm16.buffer);
+        let bin = "";
+        for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+        ws.send(JSON.stringify({
+          realtimeInput: {
+            mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: btoa(bin) }]
+          }
+        }));
+      };
+    } catch (e) {
+      logMsg("মাইক্রোফোন পারমিশন পাওয়া যায়নি।", "text-amber-400");
+    }
+  }
+
+  function startFrameLoop() {
+    if (frameTimer) clearInterval(frameTimer);
+    frameTimer = setInterval(() => {
+      const video = document.getElementById("previewVideo");
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (video.classList.contains("hidden") || video.readyState < 2) return;
+      const canvas = document.getElementById("workCanvas");
+      const maxW = 960;
+      const scale = Math.min(1, maxW / (video.videoWidth || 640));
+      canvas.width = Math.round((video.videoWidth || 640) * scale);
+      canvas.height = Math.round((video.videoHeight || 360) * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const b64 = canvas.toDataURL("image/jpeg", 0.72).split(",")[1];
+      lastImageBase64 = b64;
+      lastImageMime = "image/jpeg";
+      ws.send(JSON.stringify({
+        realtimeInput: { mediaChunks: [{ mimeType: "image/jpeg", data: b64 }] }
+      }));
+    }, 4000);
+  }
+
+  async function startScreenShare() {
+    try {
+      mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const video = document.getElementById("previewVideo");
+      video.srcObject = mediaStream;
+      video.classList.remove("hidden");
+      document.getElementById("previewImg").classList.add("hidden");
+      document.getElementById("mediaPlaceholder").classList.add("hidden");
+      switchViewTab("media");
+      logMsg("অটো ক্লিক: স্ক্রিন শেয়ার চালু হয়েছে।", "text-emerald-400");
+    } catch (e) {
+      logMsg("মোবাইল ব্রাউজারে Screen Share ব্লক হলে Chart Photo ব্যবহার করুন।", "text-amber-400");
+    }
+  }
+
+  async function captureLiveChartAndMark() {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const tempVideo = document.createElement("video");
+      tempVideo.srcObject = stream;
+      await tempVideo.play();
+      await new Promise(r => setTimeout(r, 350));
+
+      const canvas = document.getElementById("workCanvas");
+      canvas.width = tempVideo.videoWidth || 1280;
+      canvas.height = tempVideo.videoHeight || 720;
+      canvas.getContext("2d").drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      stream.getTracks().forEach(t => t.stop());
+
+      lastImageBase64 = dataUrl.split(",")[1];
+      lastImageMime = "image/jpeg";
+      const img = document.getElementById("previewImg");
+      img.src = dataUrl;
+      img.classList.remove("hidden");
+      document.getElementById("previewVideo").classList.add("hidden");
+      document.getElementById("mediaPlaceholder").classList.add("hidden");
+      switchViewTab("media");
+      logMsg("লাইভ চার্ট ক্যাপচার হয়েছে — সাপোর্ট-রেজিস্ট্যান্স মার্ক করা হচ্ছে...", "text-emerald-400");
+      triggerScan("normal");
+    } catch (e) {
+      logMsg("এই ব্রাউজারে সরাসরি চার্ট স্ক্রিনশট ব্লক করা আছে — অনুগ্রহ করে Chart Photo বা Screen Share দিন।", "text-amber-400");
+    }
+  }
+
+  async function startCamera() {
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      const video = document.getElementById("previewVideo");
+      video.srcObject = mediaStream;
+      video.classList.remove("hidden");
+      document.getElementById("previewImg").classList.add("hidden");
+      document.getElementById("mediaPlaceholder").classList.add("hidden");
+      switchViewTab("media");
+      logMsg("অটো ক্লিক: ক্যামেরা চালু হয়েছে।", "text-emerald-400");
+    } catch (e) {
+      logMsg("ক্যামেরা পারমিশন পাওয়া যায়নি।", "text-red-400");
+    }
+  }
+
+  function openPhotoPicker() {
+    const inp = document.getElementById("photoInput");
+    if (inp) {
+      inp.click();
+      logMsg("অটো ক্লিক: ফটো আপলোড ওপেন করা হয়েছে।", "text-emerald-400");
+    }
+  }
+
+  function onPhotoSelected(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      const img = document.getElementById("previewImg");
+      img.src = dataUrl;
+      img.classList.remove("hidden");
+      document.getElementById("previewVideo").classList.add("hidden");
+      document.getElementById("mediaPlaceholder").classList.add("hidden");
+      switchViewTab("media");
+
+      const parts = dataUrl.split(",");
+      lastImageMime = (parts[0].match(/:(.*?);/) || ["", "image/jpeg"])[1];
+      lastImageBase64 = parts[1];
+      logMsg("ছবি লোড হয়েছে — এখন স্ক্যান করা হচ্ছে...", "text-sky-400");
+      triggerScan("normal");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    const btn = document.getElementById("muteBtn");
+    btn.textContent = isMuted ? "🔊 Unmute" : "🔇 Mute";
+    if (isMuted) stopAllAudioPlayback();
+  }
+
+  function toggleAutoSignal() {
+    autoSigOn = !autoSigOn;
+    const btn = document.getElementById("autoSigBtn");
+    btn.textContent = autoSigOn ? "⚡ Auto Signal: ON" : "⚡ Auto Signal: OFF";
+    if (autoSigOn) {
+      autoSigTimer = setInterval(() => { if (lastImageBase64) triggerScan("signal"); }, 12000);
+      logMsg("অটো সিগন্যাল চালু হয়েছে।", "text-emerald-400");
+    } else {
+      clearInterval(autoSigTimer);
+      autoSigTimer = null;
+      logMsg("অটো সিগন্যাল বন্ধ হয়েছে।", "text-slate-400");
+    }
+  }
+
+  function captureVideoFrameIfActive() {
+    const video = document.getElementById("previewVideo");
+    if (!video.classList.contains("hidden") && video.readyState >= 2) {
+      const canvas = document.getElementById("workCanvas");
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      lastImageBase64 = canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+      lastImageMime = "image/jpeg";
+    }
+  }
+
+  function normalizeLevelItem(item, defaultLabel) {
+    if (typeof item === "number") return { pct: item, label: defaultLabel };
+    if (item && typeof item === "object") {
+      return {
+        pct: typeof item.pct === "number" ? item.pct : 50,
+        label: item.label || defaultLabel
+      };
+    }
+    return { pct: 50, label: defaultLabel };
+  }
+
+  function drawMarkedImageOnCanvas(levels) {
+    if (!lastImageBase64) {
+      logMsg("আগে Chart Photo, Camera বা Screen দিন—নাহলে মার্ক করা যাবে না!", "text-amber-400");
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 1000;
+      canvas.height = img.naturalHeight ||
