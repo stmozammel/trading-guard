@@ -515,6 +515,8 @@ COACH_HTML = r"""<!DOCTYPE html>
   let lastMarkedDataUrl = "";
   let reconnectTimer = null;
   let currentAiTurnText = "";
+  let lastCmdTime = 0;
+  let lastCmdText = "";
 
   function logMsg(msg, color = "text-slate-400") {
     const box = document.getElementById("logBox");
@@ -1032,6 +1034,14 @@ COACH_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  function openPhotoPicker() {
+    const inp = document.getElementById("photoInput");
+    if (inp) {
+      inp.click();
+      logMsg("অটো ক্লিক: ফটো আপলোড ওপেন করা হয়েছে।", "text-emerald-400");
+    }
+  }
+
   function onPhotoSelected(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -1269,35 +1279,122 @@ COACH_HTML = r"""<!DOCTYPE html>
   }
 
   function executeVoiceOrTextCommand(text, forwardToAI = true) {
-    const t = (text || "").toLowerCase();
+    const t = (text || "").toLowerCase().trim();
+    const now = Date.now();
+    if (t === lastCmdText && now - lastCmdTime < 1500) return false;
 
-    if (/(থামো|চুপ|এই পর্যন্তই|অন্য বিষয়|stop talking|shut up)/i.test(t)) {
+    let handled = false;
+
+    // 1. Instant Stop Talking
+    if (/(থামো|চুপ|এই পর্যন্তই|অন্য বিষয়|অন্য বিষয়|stop talking|shut up)/i.test(t)) {
       stopAllAudioPlayback();
-      return true;
+      handled = true;
     }
-    if (/(ডাউনলোড|ছবি সেভ|ফটো সেভ|download)/i.test(t)) {
+    // 2. Stop Live Session
+    else if (/(স্টপ লাইভ|লাইভ বন্ধ|বন্ধ করো|stop live)/i.test(t)) {
+      if (userWantsLive) toggleLive();
+      handled = true;
+    }
+    // 3. Download Marked Chart
+    else if (/(ডাউনলোড|ছবি সেভ|ফটো সেভ|download)/i.test(t)) {
       downloadMarkedChart();
-      return true;
+      handled = true;
     }
-    if (/(চার্ট ক্যাপচার|চার্ট মার্ক|স্ক্রিনশট নাও|capture chart)/i.test(t)) {
-      captureLiveChartAndMark();
-      return true;
+    // 4. Screenshot / Capture Live Chart & Mark SNR
+    else if (/(চার্ট ক্যাপচার|চার্ট মার্ক|স্ক্রিনশট|সাপোর্ট রেজিস্ট্যান্স|দাগাও|capture chart|mark chart|screenshot)/i.test(t)) {
+      if (lastImageBase64 && !/(স্ক্রিনশট|ক্যাপচার|screenshot|capture)/i.test(t)) {
+        triggerScan("normal");
+      } else {
+        captureLiveChartAndMark();
+      }
+      handled = true;
     }
-    if (/(বড় করে|বড় করে|জুম|fullscreen)/i.test(t)) {
+    // 5. Open Fullscreen / Close Fullscreen
+    else if (/(বড় করে|বড় করে|জুম|fullscreen|বড় ভিউ|বড় ভিউ)/i.test(t)) {
       openMarkedFullscreen();
-      return true;
+      handled = true;
     }
-    if (/(ডিপ স্ক্যান|deep scan)/i.test(t)) { triggerScan("deep"); return true; }
-    if (/(সিগন্যাল দাও|signal now)/i.test(t)) { triggerScan("signal"); return true; }
-    if (/(অটো সিগন্যাল)/i.test(t)) { toggleAutoSignal(); return true; }
-    if (/(ক্যামেরা|camera)/i.test(t)) { startCamera(); return true; }
-    if (/(স্ক্রিন শেয়ার|স্ক্রিন শেয়ার|screen share)/i.test(t)) { startScreenShare(); return true; }
-    if (/(মিউট|mute)/i.test(t)) { toggleMute(); return true; }
+    else if (/(জুম বন্ধ|বন্ধ কর|close modal|ক্লোজ)/i.test(t)) {
+      closeMarkedFullscreen();
+      handled = true;
+    }
+    // 6. Photo Picker / Gallery
+    else if (/(ফটো আপলোড|ছবি আপলোড|চার্ট ফটো|ছবি দাও|ফটো দাও|photo|gallery|গ্যালারি)/i.test(t)) {
+      openPhotoPicker();
+      handled = true;
+    }
+    // 7. Camera & Screen Share
+    else if (/(ক্যামেরা|camera)/i.test(t)) {
+      startCamera();
+      handled = true;
+    }
+    else if (/(স্ক্রিন শেয়ার|স্ক্রিন শেয়ার|স্ক্রিন|screen share|screen)/i.test(t)) {
+      startScreenShare();
+      handled = true;
+    }
+    // 8. Tabs
+    else if (/(লাইভ চার্ট|চার্ট ট্যাব|tradingview)/i.test(t)) {
+      switchViewTab("chart");
+      handled = true;
+    }
+    else if (/(ফটো ট্যাব|মিডিয়া ট্যাব|মিডিয়া ট্যাব)/i.test(t)) {
+      switchViewTab("media");
+      handled = true;
+    }
+    // 9. Scan & Signals
+    else if (/(ডিপ স্ক্যান|deep scan)/i.test(t)) {
+      triggerScan("deep");
+      handled = true;
+    }
+    else if (/(সিগন্যাল দাও|সিগন্যাল নাও|signal now)/i.test(t)) {
+      triggerScan("signal");
+      handled = true;
+    }
+    else if (/(অটো সিগন্যাল|auto signal)/i.test(t)) {
+      toggleAutoSignal();
+      handled = true;
+    }
+    // 10. Mute / Unmute / Settings / Reset
+    else if (/(আনমিউট|unmute|সাউন্ড দাও)/i.test(t)) {
+      if (isMuted) toggleMute();
+      handled = true;
+    }
+    else if (/(মিউট|mute|সাউন্ড বন্ধ)/i.test(t)) {
+      if (!isMuted) toggleMute();
+      handled = true;
+    }
+    else if (/(সেটিংস সেভ|সেভ করো|save settings)/i.test(t)) {
+      saveSettings();
+      handled = true;
+    }
+    else if (/(রিসেট ডে|দিন রিসেট|reset day)/i.test(t)) {
+      resetDay();
+      handled = true;
+    }
 
+    // 11. Timeframe Control
+    const tfs = [
+      { k: /(১ মিনিট|1 মিনিট|1m|one minute)/i, v: "1" },
+      { k: /(৫ মিনিট|5 মিনিট|5m|five minute)/i, v: "5" },
+      { k: /(১৫ মিনিট|15 মিনিট|15m|fifteen minute)/i, v: "15" },
+      { k: /(১ ঘণ্টা|১ ঘন্টা|1 ঘণ্টা|1h|one hour)/i, v: "60" },
+      { k: /(৪ ঘণ্টা|৪ ঘন্টা|4 ঘণ্টা|4h|four hour)/i, v: "240" },
+    ];
+    for (const tf of tfs) {
+      if (tf.k.test(t)) {
+        document.getElementById("tfSelect").value = tf.v;
+        loadTradingViewChart();
+        handled = true;
+        break;
+      }
+    }
+
+    // 12. Pair Switching
     const pairs = [
       { k: /(eurusd|ইউরো)/i, v: "EURUSD" },
       { k: /(gbpusd|পাউন্ড)/i, v: "GBPUSD" },
       { k: /(usdjpy|ইয়েন|ইয়েন)/i, v: "USDJPY" },
+      { k: /(eurjpy)/i, v: "EURJPY" },
       { k: /(xauusd|gold|গোল্ড|সোনা)/i, v: "XAUUSD" },
       { k: /(btc|বিটকয়েন|বিটকয়েন)/i, v: "BTCUSDT" },
       { k: /(eth|ইথেরিয়াম|ইথেরিয়াম)/i, v: "ETHUSDT" },
@@ -1307,8 +1404,14 @@ COACH_HTML = r"""<!DOCTYPE html>
         document.getElementById("pairInput").value = p.v;
         document.getElementById("pairPreset").value = p.v;
         loadTradingViewChart();
+        handled = true;
         break;
       }
+    }
+
+    if (handled) {
+      lastCmdText = t;
+      lastCmdTime = now;
     }
 
     if (forwardToAI && ws && ws.readyState === WebSocket.OPEN) {
@@ -1319,7 +1422,7 @@ COACH_HTML = r"""<!DOCTYPE html>
         }
       }));
     }
-    return false;
+    return handled;
   }
 
   function sendTextToAI() {
