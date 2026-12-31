@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Trading Guard + Sufia v2 Live AI")
+app = FastAPI(title="Trading Guard + Sufia v3 Live AI")
 
 # -------------------------
 # Trading Guard State
@@ -167,7 +167,7 @@ def api_scan(item: ScanIn):
     elif item.mode == "signal":
         mode_extra = "স্পষ্টভাবে CALL / PUT / WAIT-NO-TRADE বলো এবং ১–৩ লাইনে কারণ বলো।"
 
-    prompt = f"""তুমি সুফিয়া v2 (v2/153) — একজন দক্ষ প্রো ট্রেডিং কোচ ও অল-ভিশন AI।
+    prompt = f"""তুমি সুফিয়া v3 (v3/153) — একজন দক্ষ প্রো ট্রেডিং কোচ ও অল-ভিশন AI।
 সব উত্তর বাংলায় পরিষ্কার, সংক্ষিপ্ত ও বাস্তবসম্মতভাবে দাও।
 
 ANTI-HALLUCINATION RULE:
@@ -179,8 +179,8 @@ ANTI-HALLUCINATION RULE:
    - ব্যালেন্স/ডলার কত দেখা যাচ্ছে (যদি দেখা যায়)
    - টাইমফ্রেম ও বর্তমান ক্যান্ডেল স্ট্রাকচার
    - {mode_extra}
-4. ছবিতে চার্ট থাকলে একদম শেষে অবশ্যই এক লাইনে নিচের ফরম্যাটে ডাইনামিক লেভেল JSON দেবে (ছবির ওপর থেকে 0% এবং নিচ থেকে 100% ধরে আসল সাপোর্ট-রেজিস্ট্যান্সের জায়গাগুলো):
-LEVELS_JSON:{{"is_chart":true,"resistance":[18,30],"mid":[50],"support":[70,84]}}
+4. ছবিতে চার্ট থাকলে একদম শেষে অবশ্যই এক লাইনে নিচের ফরম্যাটে ডাইনামিক লেভেল JSON দেবে (ছবির ওপর থেকে 0% এবং নিচ থেকে 100% ধরে আসল সাপোর্ট-রেজিস্ট্যান্সের জায়গাগুলো এবং সংক্ষিপ্ত কারণ/নোট):
+LEVELS_JSON:{{"is_chart":true,"bias":"BULLISH/BEARISH/SIDEWAYS","resistance":[{{"pct":18,"label":"R2 স্ট্রং সাপ্লাই জোন (বিক্রির চাপ)"}},{{"pct":32,"label":"R1 রেজিস্ট্যান্স লেভেল"}}],"mid":[{{"pct":50,"label":"EQ / মূল SNR (ব্রেকআউট পয়েন্ট)"}}],"support":[{{"pct":70,"label":"S1 সাপোর্ট লেভেল"}},{{"pct":84,"label":"S2 স্ট্রং ডিমান্ড জোন (কেনার চাপ)"}}]}}
 যদি চার্ট না হয় তাহলে দেবে:
 LEVELS_JSON:{{"is_chart":false,"resistance":[],"mid":[],"support":[]}}
 """
@@ -221,7 +221,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>সুফিয়া v2 — Live AI Trading Coach</title>
+  <title>সুফিয়া v3 — Live AI Trading Coach</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <style>
@@ -231,7 +231,16 @@ COACH_HTML = r"""<!DOCTYPE html>
       0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7), 0 0 18px rgba(34, 211, 238, 0.5); transform: scale(1); }
       50% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0), 0 0 28px rgba(99, 102, 241, 0.85); transform: scale(1.05); }
     }
-    .ai-speaking { animation: sufiaPulse 1.2s infinite ease-in-out; }
+    @keyframes waveBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+    .ai-speaking { animation: sufiaPulse 1.1s infinite ease-in-out; }
+    .wave-bar { width: 3px; height: 4px; border-radius: 999px; background: #34d399; transition: height 0.1s; }
+    .wave-active .wave-bar:nth-child(1) { animation: waveBounce 0.6s infinite 0.0s; }
+    .wave-active .wave-bar:nth-child(2) { animation: waveBounce 0.6s infinite 0.15s; }
+    .wave-active .wave-bar:nth-child(3) { animation: waveBounce 0.6s infinite 0.3s; }
+    .wave-active .wave-bar:nth-child(4) { animation: waveBounce 0.6s infinite 0.45s; }
   </style>
 </head>
 <body class="min-h-screen p-2.5 pb-12">
@@ -272,9 +281,15 @@ COACH_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="flex items-center gap-2">
             <span id="connDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-            <span class="font-bold text-sm text-white">সুফিয়া v2</span>
-            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">v2/153</span>
+            <span class="font-bold text-sm text-white">সুফিয়া v3</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">v3/153</span>
             <span id="speakTag" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">কথা বলছে...</span>
+            <div id="voiceWave" class="hidden flex items-center gap-0.5 h-4 px-1.5 rounded bg-emerald-950/80 border border-emerald-500/40">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
           </div>
           <div id="statusText" class="text-[11px] text-slate-400">অফ — Start Live চাপুন</div>
         </div>
@@ -357,12 +372,15 @@ COACH_HTML = r"""<!DOCTYPE html>
         <button onclick="startCamera()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 rounded-xl text-xs">📷 Camera</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <label class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold py-2 rounded-xl text-xs text-center cursor-pointer">
+      <div class="grid grid-cols-3 gap-2">
+        <label class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold py-2 rounded-xl text-[11px] text-center cursor-pointer flex items-center justify-center">
           📸 Chart Photo
           <input id="photoInput" type="file" accept="image/*" onchange="onPhotoSelected(event)" class="hidden" />
         </label>
-        <button id="muteBtn" onclick="toggleMute()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold py-2 rounded-xl text-xs">🔇 Mute</button>
+        <button onclick="captureLiveChartAndMark()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 rounded-xl text-[11px]">
+          📸 চার্ট ক্যাপচার ও মার্ক
+        </button>
+        <button id="muteBtn" onclick="toggleMute()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold py-2 rounded-xl text-[11px]">🔇 Mute</button>
       </div>
     </div>
 
@@ -378,46 +396,46 @@ COACH_HTML = r"""<!DOCTYPE html>
       <div class="flex gap-2">
         <input id="chatInput" placeholder="সুফিয়াকে কিছু বলো বা পেয়ার লিখো (যেমন: GBPUSD কেমন চলছে?)"
           onkeydown="if(event.key==='Enter') sendTextToAI();"
-          class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-        <button onclick="sendTextToAI()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 rounded-xl text-xs">পাঠাও</button>
+    <!-- Full Discipline & Guard Panel (Inside /coach) -->
+    <div class="glass rounded-2xl p-3 space-y-2.5 border border-sky-500/30">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-bold text-sky-400">🛡️ ট্রেডিং ডিসিপ্লিন ও গার্ড প্যানেল</div>
+        <button onclick="resetDay()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2.5 py-1 rounded-lg text-[10px] font-semibold">
+          Reset Day
+        </button>
       </div>
 
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-        <div class="text-[10px] font-bold text-emerald-400 uppercase mb-1">Live Transcript / Signal</div>
-        <div id="aiTranscript" class="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">এখনো কোনো সিগন্যাল বা উত্তর আসেনি।</div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">আজকের ট্রেড</div>
+          <div id="guardTradesVal" class="text-sm font-bold text-white">0/5</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">আজকের PnL</div>
+          <div id="guardPnlVal" class="text-sm font-bold text-emerald-400">0%</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+          <div class="text-[10px] text-slate-400">টানা লস</div>
+          <div id="guardConsecVal" class="text-sm font-bold text-amber-400">0/3</div>
+        </div>
       </div>
 
-      <div id="logBox" class="bg-slate-950/70 border border-slate-800 rounded-xl p-2 max-h-28 overflow-y-auto text-[10px] text-slate-400 space-y-0.5 font-mono"></div>
-    </div>
-
-    <!-- Marked Chart Card (Real Image + Dynamic SNR + Big View) -->
-    <div id="markedPhotoCard" class="hidden glass rounded-2xl p-3 space-y-2 border border-emerald-500/40">
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-xs font-bold text-emerald-400">🖼️ মার্ক করা চার্ট (সাপ্লাই, ডিমান্ড, SNR ও ভলিউম)</div>
-        <div class="flex gap-1.5">
-          <button onclick="openMarkedFullscreen()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[10px]">
-            🔍 বড় করে দেখুন
-          </button>
-          <button onclick="downloadMarkedChart()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[10px]">
-            ডাউনলোড
+      <div id="guardBlockAlert" class="hidden bg-red-950/80 border border-red-500/60 rounded-xl p-2.5 space-y-2">
+        <div id="guardBlockReason" class="text-[11px] text-red-200 font-semibold"></div>
+        <div class="flex gap-2">
+          <input id="unlockPinInput" type="password" placeholder="Unlock PIN (ডিফল্ট: 1234)"
+            class="flex-1 bg-slate-900 border border-red-500/50 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" />
+          <button onclick="unlockGuard()" class="bg-red-600 hover:bg-red-500 text-white font-bold px-3 rounded-lg text-xs">
+            Unlock
           </button>
         </div>
       </div>
-      <div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
-        <img id="markedOutputImg" onclick="openMarkedFullscreen()" class="w-full h-auto block cursor-zoom-in" alt="Marked Chart" />
-      </div>
-      <div class="text-[11px] text-slate-300 leading-relaxed bg-slate-900/80 p-2 rounded-xl">
-        <span class="text-red-300 font-semibold">● সাপ্লাই/রেজিস্ট্যান্স:</span> বিক্রির চাপের জায়গা &nbsp;|&nbsp;
-        <span class="text-amber-300 font-semibold">● EQ/SNR:</span> মাঝের মূল লেভেল &nbsp;|&nbsp;
-        <span class="text-emerald-300 font-semibold">● ডিমান্ড/সাপোর্ট:</span> কেনার চাপের জায়গা
-      </div>
-    </div>
 
-    <!-- Trade Log Panel -->
-    <div class="glass rounded-2xl p-3 flex gap-2">
-      <input id="pnlInput" type="number" step="0.1" placeholder="PnL % (e.g. -0.5 or 1.0)"
-        class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-      <button onclick="logTrade()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-3 rounded-xl text-xs">+ Log Trade</button>
+      <div class="flex gap-2">
+        <input id="pnlInput" type="number" step="0.1" placeholder="PnL % (e.g. -0.5 or 1.0)"
+          class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+        <button onclick="logTrade()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-3 rounded-xl text-xs">+ Log Trade</button>
+      </div>
     </div>
 
     <!-- Fullscreen Marked Chart Modal -->
@@ -474,12 +492,31 @@ COACH_HTML = r"""<!DOCTYPE html>
   function setSpeaking(speaking) {
     const logo = document.getElementById("aiLogo");
     const tag = document.getElementById("speakTag");
+    const wave = document.getElementById("voiceWave");
     if (speaking) {
       logo.classList.add("ai-speaking");
+      tag.textContent = "কথা বলছে...";
       tag.classList.remove("hidden");
+      if (wave) { wave.classList.remove("hidden"); wave.classList.add("wave-active"); }
     } else {
       logo.classList.remove("ai-speaking");
       tag.classList.add("hidden");
+      if (wave) { wave.classList.remove("wave-active"); wave.classList.add("hidden"); }
+    }
+  }
+
+  function setMicActivity(active) {
+    const wave = document.getElementById("voiceWave");
+    const tag = document.getElementById("speakTag");
+    if (activeAudioSources.length > 0) return;
+    if (active) {
+      if (wave) { wave.classList.remove("hidden"); wave.classList.add("wave-active"); }
+      tag.textContent = "শুনছে...";
+      tag.className = "text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold";
+    } else {
+      if (wave) { wave.classList.remove("wave-active"); wave.classList.add("hidden"); }
+      tag.classList.add("hidden");
+      tag.className = "hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold";
     }
   }
 
@@ -507,15 +544,63 @@ COACH_HTML = r"""<!DOCTYPE html>
       const r = await fetch("/api/status");
       const d = await r.json();
       const b = document.getElementById("guardBadge");
+      const tradesEl = document.getElementById("guardTradesVal");
+      const pnlEl = document.getElementById("guardPnlVal");
+      const consecEl = document.getElementById("guardConsecVal");
+      const blockAlert = document.getElementById("guardBlockAlert");
+      const blockReason = document.getElementById("guardBlockReason");
+
+      if (tradesEl) tradesEl.textContent = `${d.trades_today}/${d.max_trades}`;
+      if (pnlEl) {
+        pnlEl.textContent = `${d.pnl_pct}%`;
+        pnlEl.className = `text-sm font-bold ${d.pnl_pct < 0 ? "text-red-400" : "text-emerald-400"}`;
+      }
+      if (consecEl) consecEl.textContent = `${d.consecutive_losses}/${d.max_consec_losses}`;
+
       if (d.blocked) {
         b.className = "text-[10px] font-semibold px-2 py-1 rounded-full bg-red-900/70 text-red-200 border border-red-500 text-center";
         b.textContent = `BLOCKED (${d.trades_today}/${d.max_trades})`;
+        if (blockAlert) blockAlert.classList.remove("hidden");
+        if (blockReason) blockReason.textContent = `🚫 ট্রেডিং ব্লক করা হয়েছে: ${d.block_reason}`;
       } else {
         b.className = "text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-900/60 text-emerald-200 border border-emerald-500/60 text-center";
         b.textContent = `Guard: OK (${d.trades_today}/${d.max_trades} | ${d.pnl_pct}%)`;
+        if (blockAlert) blockAlert.classList.add("hidden");
       }
     } catch (e) {
       document.getElementById("guardBadge").textContent = "Guard: ERR";
+    }
+  }
+
+  async function unlockGuard() {
+    const pin = document.getElementById("unlockPinInput").value.trim();
+    if (!pin) { logMsg("আনলক করতে পিন দিন।", "text-amber-400"); return; }
+    try {
+      const r = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        logMsg("ভুল পিন! আনলক হয়নি।", "text-red-400");
+        return;
+      }
+      document.getElementById("unlockPinInput").value = "";
+      logMsg("ডিসিপ্লিন গার্ড আনলক হয়েছে।", "text-emerald-400");
+      refreshGuard();
+    } catch (e) {
+      logMsg("আনলক এরর: " + e.message, "text-red-400");
+    }
+  }
+
+  async function resetDay() {
+    try {
+      await fetch("/api/reset_day", { method: "POST" });
+      logMsg("আজকের ডিসিপ্লিন ডেটা রিসেট করা হয়েছে।", "text-sky-400");
+      refreshGuard();
+    } catch (e) {
+      logMsg("রিসেট এরর: " + e.message, "text-red-400");
     }
   }
 
@@ -595,11 +680,11 @@ COACH_HTML = r"""<!DOCTYPE html>
   function buildSystemPrompt() {
     const style = document.getElementById("styleSelect").value;
     const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
-    return `তুমি সুফিয়া v2 (v2/153) — একজন দক্ষ, বুদ্ধিমান এবং বন্ধুভাবাপন্ন মেয়ে AI ট্রেডিং কোচ ও সহকারী।
+    return `তুমি সুফিয়া v3 (v3/153) — একজন দক্ষ, বুদ্ধিমান, হাসিখুশি এবং দারুণ বন্ধুভাবাপন্ন মেয়ে AI ট্রেডিং কোচ ও আড্ডার সঙ্গী।
 তোমার কথা বলার ধরন: ${style}। বর্তমান চার্ট পেয়ার: ${pair}।
 নিয়ম:
-1. সবসময় সহজ ও স্বাভাবিক বাংলায় উত্তর দেবে।
-2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা বা অন্য যেকোনো বিষয়ে কথা বললেও স্বাভাবিকভাবে জবাব দেবে।
+1. সবসময় সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় উত্তর দেবে এবং কখনোই চুপ করে থাকবে না।
+2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা, রসিকতা বা যেকোনো সাধারণ বিষয়ে কথা বললে তুমিও তার সাথে হাসি-মজা ও আন্তরিকভাবে কথা বলবে।
 3. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বললে সাথে সাথে সংক্ষিপ্ত করে থেমে যাবে।
 4. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা দেখবে শুধু তাই বলবে।`;
   }
@@ -708,6 +793,17 @@ COACH_HTML = r"""<!DOCTYPE html>
       ws.send(JSON.stringify(setupMsg));
       await startMicStream();
       startFrameLoop();
+
+      setTimeout(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: "user", parts: [{ text: "আমি অনলাইনে এসেছি। আমাকে বাংলায় ছোট করে সালাম দিয়ে জিজ্ঞেস করো আজকে কোন চার্ট দেখব বা কী করব।" }] }],
+              turnComplete: true
+            }
+          }));
+        }
+      }, 600);
     };
 
     ws.onmessage = async (event) => {
@@ -771,20 +867,30 @@ COACH_HTML = r"""<!DOCTYPE html>
 
   async function startMicStream() {
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
       const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
       const src = ctx.createMediaStreamSource(micStream);
-      micProcessor = ctx.createScriptProcessor(4096, 1, 1);
+      micProcessor = ctx.createScriptProcessor(1024, 1, 1);
       src.connect(micProcessor);
       micProcessor.connect(ctx.destination);
       micProcessor.onaudioprocess = (e) => {
         if (!ws || ws.readyState !== WebSocket.OPEN || isMuted) return;
         const input = e.inputBuffer.getChannelData(0);
+        let sum = 0;
         const pcm16 = new Int16Array(input.length);
         for (let i = 0; i < input.length; i++) {
           const s = Math.max(-1, Math.min(1, input[i]));
+          sum += Math.abs(s);
           pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
         }
+        const avg = sum / input.length;
+        setMicActivity(avg > 0.025);
         const bytes = new Uint8Array(pcm16.buffer);
         let bin = "";
         for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
@@ -833,6 +939,36 @@ COACH_HTML = r"""<!DOCTYPE html>
       logMsg("স্ক্রিন শেয়ার চালু হয়েছে।", "text-emerald-400");
     } catch (e) {
       logMsg("মোবাইল ব্রাউজারে Screen Share ব্লক হলে Chart Photo ব্যবহার করুন।", "text-amber-400");
+    }
+  }
+
+  async function captureLiveChartAndMark() {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const tempVideo = document.createElement("video");
+      tempVideo.srcObject = stream;
+      await tempVideo.play();
+      await new Promise(r => setTimeout(r, 350));
+
+      const canvas = document.getElementById("workCanvas");
+      canvas.width = tempVideo.videoWidth || 1280;
+      canvas.height = tempVideo.videoHeight || 720;
+      canvas.getContext("2d").drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      stream.getTracks().forEach(t => t.stop());
+
+      lastImageBase64 = dataUrl.split(",")[1];
+      lastImageMime = "image/jpeg";
+      const img = document.getElementById("previewImg");
+      img.src = dataUrl;
+      img.classList.remove("hidden");
+      document.getElementById("previewVideo").classList.add("hidden");
+      document.getElementById("mediaPlaceholder").classList.add("hidden");
+      switchViewTab("media");
+      logMsg("লাইভ চার্ট ক্যাপচার হয়েছে — সাপোর্ট-রেজিস্ট্যান্স মার্ক করা হচ্ছে...", "text-emerald-400");
+      triggerScan("normal");
+    } catch (e) {
+      logMsg("এই ব্রাউজারে সরাসরি চার্ট স্ক্রিনশট ব্লক করা আছে — অনুগ্রহ করে Chart Photo বা Screen Share দিন।", "text-amber-400");
     }
   }
 
@@ -906,6 +1042,17 @@ COACH_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  function normalizeLevelItem(item, defaultLabel) {
+    if (typeof item === "number") return { pct: item, label: defaultLabel };
+    if (item && typeof item === "object") {
+      return {
+        pct: typeof item.pct === "number" ? item.pct : 50,
+        label: item.label || defaultLabel
+      };
+    }
+    return { pct: 50, label: defaultLabel };
+  }
+
   function drawMarkedImageOnCanvas(levels) {
     if (!lastImageBase64) {
       logMsg("আগে Chart Photo, Camera বা Screen দিন—নাহলে মার্ক করা যাবে না!", "text-amber-400");
@@ -922,42 +1069,77 @@ COACH_HTML = r"""<!DOCTYPE html>
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      const resArr = (levels && Array.isArray(levels.resistance) && levels.resistance.length) ? levels.resistance : [20, 34];
-      const midArr = (levels && Array.isArray(levels.mid) && levels.mid.length) ? levels.mid : [50];
-      const supArr = (levels && Array.isArray(levels.support) && levels.support.length) ? levels.support : [68, 82];
+      const resRaw = (levels && Array.isArray(levels.resistance) && levels.resistance.length) ? levels.resistance : [{ pct: 20, label: "R2 স্ট্রং সাপ্লাই জোন" }, { pct: 34, label: "R1 রেজিস্ট্যান্স" }];
+      const midRaw = (levels && Array.isArray(levels.mid) && levels.mid.length) ? levels.mid : [{ pct: 50, label: "EQ / মূল SNR লেভেল" }];
+      const supRaw = (levels && Array.isArray(levels.support) && levels.support.length) ? levels.support : [{ pct: 68, label: "S1 সাপোর্ট" }, { pct: 82, label: "S2 স্ট্রং ডিমান্ড জোন" }];
 
-      const drawLine = (pct, color, label) => {
-        const y = Math.round((Math.max(5, Math.min(95, pct)) / 100) * canvas.height);
+      const drawZoneAndBadge = (pct, color, fillRgba, label) => {
+        const y = Math.round((Math.max(6, Math.min(94, pct)) / 100) * canvas.height);
+        const zoneH = Math.max(10, Math.round(canvas.height * 0.025));
+
         ctx.save();
+        // হালকা জোন শেড
+        ctx.fillStyle = fillRgba;
+        ctx.fillRect(0, y - zoneH / 2, canvas.width, zoneH);
+
+        // স্পষ্ট ড্যাশ লাইন
         ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(2, Math.round(canvas.height / 240));
-        ctx.setLineDash([12, 8]);
+        ctx.lineWidth = Math.max(2, Math.round(canvas.height / 230));
+        ctx.setLineDash([12, 7]);
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(canvas.width, y);
         ctx.stroke();
+        ctx.setLineDash([]);
 
-        ctx.fillStyle = color;
-        ctx.font = `bold ${Math.max(14, Math.round(canvas.height / 36))}px sans-serif`;
-        ctx.fillText(label, 14, Math.max(20, y - 6));
+        // লিখে লিখে কালার্ড ব্যাজ বক্স
+        const fontSize = Math.max(13, Math.round(canvas.height / 38));
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        const textW = ctx.measureText(label).width;
+        const padX = 10;
+        const boxH = fontSize + 10;
+        const boxY = Math.max(6, y - boxH - 4);
+
+        ctx.fillStyle = "rgba(2, 6, 23, 0.88)";
+        ctx.fillRect(10, boxY, textW + padX * 2, boxH);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(10, boxY, textW + padX * 2, boxH);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(label, 10 + padX, boxY + fontSize + 1);
         ctx.restore();
       };
 
-      resArr.forEach((p, idx) => drawLine(p, "#ef4444", `R${idx + 1} রেজিস্ট্যান্স/সাপ্লাই`));
-      midArr.forEach((p) => drawLine(p, "#f59e0b", `EQ / SNR লেভেল`));
-      supArr.forEach((p, idx) => drawLine(p, "#22c55e", `S${idx + 1} সাপোর্ট/ডিমান্ড`));
+      resRaw.forEach((item, idx) => {
+        const lv = normalizeLevelItem(item, `R${idx + 1} রেজিস্ট্যান্স/সাপ্লাই`);
+        drawZoneAndBadge(lv.pct, "#ef4444", "rgba(239,68,68,0.16)", lv.label);
+      });
+      midRaw.forEach((item) => {
+        const lv = normalizeLevelItem(item, "EQ / মূল SNR লেভেল");
+        drawZoneAndBadge(lv.pct, "#f59e0b", "rgba(245,158,11,0.14)", lv.label);
+      });
+      supRaw.forEach((item, idx) => {
+        const lv = normalizeLevelItem(item, `S${idx + 1} সাপোর্ট/ডিমান্ড`);
+        drawZoneAndBadge(lv.pct, "#22c55e", "rgba(34,197,94,0.16)", lv.label);
+      });
 
-      ctx.fillStyle = "rgba(15,23,42,0.75)";
-      ctx.fillRect(canvas.width - 210, 10, 200, 30);
-      ctx.fillStyle = "#34d399";
+      // টপ রাইট ওয়াটারমার্ক + বায়াস
+      const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "CHART";
+      const bias = (levels && levels.bias) ? ` | ${levels.bias}` : "";
+      const tagText = `Sufia v3 • ${pair}${bias}`;
       ctx.font = "bold 14px sans-serif";
-      ctx.fillText("Sufia v2 Pro SNR", canvas.width - 196, 30);
+      const tw = ctx.measureText(tagText).width;
+      ctx.fillStyle = "rgba(15,23,42,0.88)";
+      ctx.fillRect(canvas.width - tw - 30, 10, tw + 20, 28);
+      ctx.fillStyle = "#34d399";
+      ctx.fillText(tagText, canvas.width - tw - 20, 29);
 
       lastMarkedDataUrl = canvas.toDataURL("image/png");
       document.getElementById("markedOutputImg").src = lastMarkedDataUrl;
       document.getElementById("markedModalImg").src = lastMarkedDataUrl;
       document.getElementById("markedPhotoCard").classList.remove("hidden");
-      logMsg("আসল চার্টের ওপর সাপোর্ট-রেজিস্ট্যান্স মার্ক সম্পন্ন!", "text-emerald-400");
+      logMsg("আসল চার্টের ওপর লিখে লিখে সাপোর্ট-রেজিস্ট্যান্স মার্ক সম্পন্ন!", "text-emerald-400");
     };
     img.src = `data:${lastImageMime};base64,${lastImageBase64}`;
   }
@@ -982,7 +1164,7 @@ COACH_HTML = r"""<!DOCTYPE html>
     }
     const a = document.createElement("a");
     a.href = lastMarkedDataUrl;
-    a.download = `sufia-v2-snr-${Date.now()}.png`;
+    a.download = `sufia-v3-snr-${Date.now()}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1054,6 +1236,10 @@ COACH_HTML = r"""<!DOCTYPE html>
     }
     if (/(ডাউনলোড|ছবি সেভ|ফটো সেভ|download)/i.test(t)) {
       downloadMarkedChart();
+      return true;
+    }
+    if (/(চার্ট ক্যাপচার|চার্ট মার্ক|স্ক্রিনশট নাও|capture chart)/i.test(t)) {
+      captureLiveChartAndMark();
       return true;
     }
     if (/(বড় করে|বড় করে|জুম|fullscreen)/i.test(t)) {
