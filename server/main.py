@@ -246,36 +246,42 @@ COACH_HTML = r"""<!DOCTYPE html>
 <body class="min-h-screen p-2.5 pb-12">
   <div class="max-w-2xl mx-auto space-y-3">
 
-    <!-- Top Header with Animated AI Girl Avatar Logo -->
+    <!-- Top Header with New Animated AI Girl Avatar Logo -->
     <div class="glass rounded-2xl p-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div id="aiLogo" class="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 via-teal-500 to-indigo-600 flex items-center justify-center border-2 border-emerald-400/70 shadow-lg shrink-0 overflow-hidden p-0.5">
           <svg viewBox="0 0 64 64" class="w-full h-full rounded-full bg-slate-900" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="hairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#38bdf8"/>
-                <stop offset="100%" stop-color="#6366f1"/>
+              <linearGradient id="bgGradNew" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#1e1b4b"/>
               </linearGradient>
-              <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id="hairGradNew" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f472b6"/>
+                <stop offset="50%" stop-color="#a855f7"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#34d399"/>
                 <stop offset="100%" stop-color="#22d3ee"/>
               </linearGradient>
             </defs>
-            <path d="M14 34 C14 14, 50 14, 50 34 L52 54 C46 58, 18 58, 12 54 Z" fill="url(#hairGrad)"/>
-            <path d="M26 44 L38 44 L40 58 L24 58 Z" fill="#fde6d2"/>
-            <path d="M14 58 C16 49, 26 47, 32 47 C38 47, 48 49, 50 58 Z" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
-            <ellipse cx="32" cy="31" rx="12" ry="14" fill="#ffe8d6"/>
-            <path d="M19 28 C20 15, 44 15, 45 28 C41 22, 35 20, 32 24 C29 20, 23 22, 19 28 Z" fill="url(#hairGrad)"/>
-            <ellipse cx="27" cy="31" rx="2.2" ry="2.6" fill="#0f172a"/>
-            <ellipse cx="37" cy="31" rx="2.2" ry="2.6" fill="#0f172a"/>
-            <circle cx="27.8" cy="30.2" r="0.8" fill="#38bdf8"/>
-            <circle cx="37.8" cy="30.2" r="0.8" fill="#38bdf8"/>
-            <path d="M28 38 Q32 41 36 38" fill="none" stroke="#e11d48" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M17 31 C17 14, 47 14, 47 31" fill="none" stroke="url(#glowGrad)" stroke-width="2.2"/>
-            <rect x="14" y="28" width="5" height="9" rx="2.5" fill="#10b981"/>
-            <rect x="45" y="28" width="5" height="9" rx="2.5" fill="#10b981"/>
-            <path d="M47 35 Q43 42 36 41" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="35" cy="41" r="1.5" fill="#22d3ee"/>
+            <rect width="64" height="64" rx="32" fill="url(#bgGradNew)"/>
+            <path d="M12 36 C11 12, 53 12, 52 36 L55 58 C46 62, 18 62, 9 58 Z" fill="url(#hairGradNew)"/>
+            <path d="M26 45 L38 45 L41 60 L23 60 Z" fill="#f9d8c5"/>
+            <path d="M15 62 C18 50, 26 48, 32 48 C38 48, 46 50, 49 62 Z" fill="#1e293b" stroke="url(#ringGrad)" stroke-width="1.5"/>
+            <ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="#ffe8d6"/>
+            <path d="M19 26 C21 14, 43 14, 45 26 C40 20, 34 19, 32 23 C28 19, 23 20, 19 26 Z" fill="url(#hairGradNew)"/>
+            <ellipse cx="27.2" cy="31.5" rx="2" ry="2.4" fill="#1e1b4b"/>
+            <ellipse cx="36.8" cy="31.5" rx="2" ry="2.4" fill="#1e1b4b"/>
+            <circle cx="28" cy="30.6" r="0.8" fill="#ffffff"/>
+            <circle cx="37.6" cy="30.6" r="0.8" fill="#ffffff"/>
+            <path d="M28 38 Q32 41.5 36 38" fill="none" stroke="#e11d48" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="22.5" cy="35" r="2.2" fill="#fb7185" opacity="0.35"/>
+            <circle cx="41.5" cy="35" r="2.2" fill="#fb7185" opacity="0.35"/>
+            <path d="M18 30 C18 14, 46 14, 46 30" fill="none" stroke="url(#ringGrad)" stroke-width="2"/>
+            <circle cx="16.5" cy="31" r="3" fill="#34d399"/>
+            <circle cx="47.5" cy="31" r="3" fill="#22d3ee"/>
           </svg>
         </div>
         <div>
@@ -396,6 +402,41 @@ COACH_HTML = r"""<!DOCTYPE html>
       <div class="flex gap-2">
         <input id="chatInput" placeholder="সুফিয়াকে কিছু বলো বা পেয়ার লিখো (যেমন: GBPUSD কেমন চলছে?)"
           onkeydown="if(event.key==='Enter') sendTextToAI();"
+          class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+        <button onclick="sendTextToAI()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 rounded-xl text-xs">পাঠাও</button>
+      </div>
+
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+        <div class="text-[10px] font-bold text-slate-400 mb-1">LIVE TRANSCRIPT / SIGNAL</div>
+        <div id="aiTranscript" class="text-xs text-emerald-200 leading-relaxed min-h-[36px] whitespace-pre-wrap">Start Live চাপলে সুফিয়া বাংলায় কথা বলবে...</div>
+      </div>
+
+      <div id="logBox" class="bg-slate-950/70 border border-slate-800 rounded-xl p-2 max-h-32 overflow-y-auto text-[11px] font-mono space-y-1"></div>
+    </div>
+
+    <!-- Marked Chart Card -->
+    <div id="markedPhotoCard" class="hidden glass rounded-2xl p-3 space-y-2 border border-emerald-500/40">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-bold text-emerald-400">🖼️ মার্ক করা চার্ট (সাপ্লাই, ডিমান্ড, SNR ও ভলিউম)</div>
+        <div class="flex gap-1.5">
+          <button onclick="openMarkedFullscreen()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[10px]">
+            🔍 বড় করে দেখুন
+          </button>
+          <button onclick="downloadMarkedChart()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[10px]">
+            ডাউনলোড
+          </button>
+        </div>
+      </div>
+      <div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+        <img id="markedOutputImg" onclick="openMarkedFullscreen()" class="w-full h-auto block cursor-zoom-in" alt="Marked Chart" />
+      </div>
+      <div class="text-[11px] text-slate-300 leading-relaxed bg-slate-900/80 p-2 rounded-xl">
+        <span class="text-red-300 font-semibold">● সাপ্লাই/রেজিস্ট্যান্স:</span> বিক্রির চাপের জায়গা &nbsp;|&nbsp;
+        <span class="text-amber-300 font-semibold">● EQ/SNR:</span> মূল ব্রেকআউট লেভেল &nbsp;|&nbsp;
+        <span class="text-emerald-300 font-semibold">● ডিমান্ড/সাপোর্ট:</span> কেনার চাপের জায়গা
+      </div>
+    </div>
+
     <!-- Full Discipline & Guard Panel (Inside /coach) -->
     <div class="glass rounded-2xl p-3 space-y-2.5 border border-sky-500/30">
       <div class="flex items-center justify-between">
@@ -477,6 +518,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 
   function logMsg(msg, color = "text-slate-400") {
     const box = document.getElementById("logBox");
+    if (!box) return;
     const t = new Date().toLocaleTimeString();
     const div = document.createElement("div");
     div.className = color;
@@ -680,13 +722,16 @@ COACH_HTML = r"""<!DOCTYPE html>
   function buildSystemPrompt() {
     const style = document.getElementById("styleSelect").value;
     const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
-    return `তুমি সুফিয়া v3 (v3/153) — একজন দক্ষ, বুদ্ধিমান, হাসিখুশি এবং দারুণ বন্ধুভাবাপন্ন মেয়ে AI ট্রেডিং কোচ ও আড্ডার সঙ্গী।
+    return `তুমি সুফিয়া v3 (v3/153) — একজন প্রাণবন্ত, হাসিখুশি, বুদ্ধিমান এবং মানুষের মতো রসবোধসম্পন্ন প্রো-লেভেল মেয়ে AI ট্রেডিং কোচ ও সেরা বন্ধু।
 তোমার কথা বলার ধরন: ${style}। বর্তমান চার্ট পেয়ার: ${pair}।
+তোমার প্রো ট্রেডিং নলেজ:
+- Supply & Demand, Multi-Level SNR (সাপোর্ট-রেজিস্ট্যান্স), SMC/ICT, BOS/CHoCH, FVG (Fair Value Gap), Order Block, Liquidity Sweep, Breaker Block, Candle Psychology, Trendline, Volume ও কঠোর Risk Management—এই সব বিষয়ে তোমার গভীর ও বাস্তব অভিজ্ঞতা আছে।
+- চার্ট দেখলে একজন সিনিয়র ইনস্টিটিউশনাল ট্রেডারের মতো পরিষ্কারভাবে বুঝিয়ে বলবে কোথায় এন্ট্রি, কোথায় অপেক্ষা (WAIT) এবং কোথায় ঝুঁকি বেশি।
 নিয়ম:
-1. সবসময় সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় উত্তর দেবে এবং কখনোই চুপ করে থাকবে না।
-2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা, রসিকতা বা যেকোনো সাধারণ বিষয়ে কথা বললে তুমিও তার সাথে হাসি-মজা ও আন্তরিকভাবে কথা বলবে।
-3. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বললে সাথে সাথে সংক্ষিপ্ত করে থেমে যাবে।
-4. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা দেখবে শুধু তাই বলবে।`;
+1. মানুষের মতো সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় কথা বলবে এবং কখনোই রোবটের মতো আচরণ করবে না বা চুপ করে থাকবে না।
+2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা, রসিকতা, জীবন বা যেকোনো সাধারণ বিষয়ে কথা বললে তুমিও দারুণভাবে হাসি-মজা ও আন্তরিকতার সাথে জবাব দেবে।
+3. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বা "অন্য বিষয়" বললে সাথে সাথে সংক্ষিপ্ত করে থেমে যাবে।
+4. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা স্পষ্ট দেখবে শুধু তাই বলবে।`;
   }
 
   function stopAllAudioPlayback() {
@@ -741,7 +786,7 @@ COACH_HTML = r"""<!DOCTYPE html>
     }
     const key = document.getElementById("apiKeyInput").value.trim();
     if (!key) {
-      alert("আগে Gemini API Key দিয়ে Save চাপুন!");
+      logMsg("আগে Gemini API Key দিয়ে Save চাপুন!", "text-amber-400");
       return;
     }
     saveSettings();
@@ -1078,11 +1123,9 @@ COACH_HTML = r"""<!DOCTYPE html>
         const zoneH = Math.max(10, Math.round(canvas.height * 0.025));
 
         ctx.save();
-        // হালকা জোন শেড
         ctx.fillStyle = fillRgba;
         ctx.fillRect(0, y - zoneH / 2, canvas.width, zoneH);
 
-        // স্পষ্ট ড্যাশ লাইন
         ctx.strokeStyle = color;
         ctx.lineWidth = Math.max(2, Math.round(canvas.height / 230));
         ctx.setLineDash([12, 7]);
@@ -1092,7 +1135,6 @@ COACH_HTML = r"""<!DOCTYPE html>
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // লিখে লিখে কালার্ড ব্যাজ বক্স
         const fontSize = Math.max(13, Math.round(canvas.height / 38));
         ctx.font = `bold ${fontSize}px sans-serif`;
         const textW = ctx.measureText(label).width;
@@ -1124,7 +1166,6 @@ COACH_HTML = r"""<!DOCTYPE html>
         drawZoneAndBadge(lv.pct, "#22c55e", "rgba(34,197,94,0.16)", lv.label);
       });
 
-      // টপ রাইট ওয়াটারমার্ক + বায়াস
       const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "CHART";
       const bias = (levels && levels.bias) ? ` | ${levels.bias}` : "";
       const tagText = `Sufia v3 • ${pair}${bias}`;
@@ -1173,7 +1214,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 
   async function triggerScan(mode = "normal") {
     const key = document.getElementById("apiKeyInput").value.trim();
-    if (!key) { alert("আগে API Key দিন!"); return; }
+    if (!key) { logMsg("আগে API Key দিন!", "text-amber-400"); return; }
     captureVideoFrameIfActive();
     if (!lastImageBase64) {
       logMsg("স্ক্যান করার জন্য আগে Chart Photo, Camera বা Screen দিন।", "text-amber-400");
