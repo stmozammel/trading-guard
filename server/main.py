@@ -186,9 +186,9 @@ LEVELS_JSON:{{"is_chart":false,"resistance":[],"mid":[],"support":[]}}
 """
 
     models = [
+        "gemini-3.5-flash-lite",
         "gemini-2.5-flash-lite",
         "gemini-2.5-flash",
-        "gemini-2.0-flash-lite",
     ]
     last_err = ""
     for model in models:
@@ -455,6 +455,7 @@ COACH_HTML = r"""<!DOCTYPE html>
   let lastImageMime = "image/jpeg";
   let lastMarkedDataUrl = "";
   let reconnectTimer = null;
+  let currentAiTurnText = "";
 
   function logMsg(msg, color = "text-slate-400") {
     const box = document.getElementById("logBox");
@@ -718,6 +719,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 
         if (sc.interrupted) {
           stopAllAudioPlayback();
+          currentAiTurnText = "";
           return;
         }
 
@@ -730,8 +732,12 @@ COACH_HTML = r"""<!DOCTYPE html>
         }
 
         if (sc.outputTranscription && sc.outputTranscription.text) {
-          const aiText = sc.outputTranscription.text;
-          document.getElementById("aiTranscript").textContent = aiText;
+          currentAiTurnText += sc.outputTranscription.text;
+          document.getElementById("aiTranscript").textContent = currentAiTurnText;
+        }
+
+        if (sc.turnComplete) {
+          currentAiTurnText = "";
         }
 
         if (sc.modelTurn && sc.modelTurn.parts) {
@@ -740,7 +746,8 @@ COACH_HTML = r"""<!DOCTYPE html>
               playPcm24k(part.inlineData.data);
             }
             if (part.text) {
-              document.getElementById("aiTranscript").textContent = part.text;
+              currentAiTurnText += part.text;
+              document.getElementById("aiTranscript").textContent = currentAiTurnText;
             }
           }
         }
@@ -911,7 +918,6 @@ COACH_HTML = r"""<!DOCTYPE html>
       canvas.height = img.naturalHeight || 600;
       const ctx = canvas.getContext("2d");
 
-      // Background + REAL chart image (NO black output!)
       ctx.fillStyle = "#0b1220";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -941,7 +947,6 @@ COACH_HTML = r"""<!DOCTYPE html>
       midArr.forEach((p) => drawLine(p, "#f59e0b", `EQ / SNR লেভেল`));
       supArr.forEach((p, idx) => drawLine(p, "#22c55e", `S${idx + 1} সাপোর্ট/ডিমান্ড`));
 
-      // Subtle watermark
       ctx.fillStyle = "rgba(15,23,42,0.75)";
       ctx.fillRect(canvas.width - 210, 10, 200, 30);
       ctx.fillStyle = "#34d399";
@@ -1043,12 +1048,10 @@ COACH_HTML = r"""<!DOCTYPE html>
   function executeVoiceOrTextCommand(text, forwardToAI = true) {
     const t = (text || "").toLowerCase();
 
-    // Instant stop talking
     if (/(থামো|চুপ|এই পর্যন্তই|অন্য বিষয়|stop talking|shut up)/i.test(t)) {
       stopAllAudioPlayback();
       return true;
     }
-    // Download & Fullscreen
     if (/(ডাউনলোড|ছবি সেভ|ফটো সেভ|download)/i.test(t)) {
       downloadMarkedChart();
       return true;
@@ -1057,7 +1060,6 @@ COACH_HTML = r"""<!DOCTYPE html>
       openMarkedFullscreen();
       return true;
     }
-    // Buttons
     if (/(ডিপ স্ক্যান|deep scan)/i.test(t)) { triggerScan("deep"); return true; }
     if (/(সিগন্যাল দাও|signal now)/i.test(t)) { triggerScan("signal"); return true; }
     if (/(অটো সিগন্যাল)/i.test(t)) { toggleAutoSignal(); return true; }
@@ -1065,7 +1067,6 @@ COACH_HTML = r"""<!DOCTYPE html>
     if (/(স্ক্রিন শেয়ার|স্ক্রিন শেয়ার|screen share)/i.test(t)) { startScreenShare(); return true; }
     if (/(মিউট|mute)/i.test(t)) { toggleMute(); return true; }
 
-    // Pair switching
     const pairs = [
       { k: /(eurusd|ইউরো)/i, v: "EURUSD" },
       { k: /(gbpusd|পাউন্ড)/i, v: "GBPUSD" },
