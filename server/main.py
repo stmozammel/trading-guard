@@ -468,8 +468,182 @@ COACH_HTML = r"""<!DOCTYPE html>
   function onPhotoSelected(event) { const f = event.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = (e) => { const url = e.target.result; const i = document.getElementById("previewImg"); i.src = url; i.classList.remove("hidden"); document.getElementById("previewVideo").classList.add("hidden"); document.getElementById("mediaPlaceholder").classList.add("hidden"); switchViewTab("media"); lastImageBase64 = url.split(",")[1]; triggerScan("normal"); }; r.readAsDataURL(f); }
   async function captureLiveChartAndMark() { startScreenShare(); }
   async function triggerScan(mode = "normal") { const key = document.getElementById("apiKeyInput").value.trim(); if (!key || !lastImageBase64) return; try { const r = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ api_key: key, image_base64: lastImageBase64, mime_type: lastImageMime, pair: document.getElementById("pairInput").value, timeframe: document.getElementById("tfSelect").value + "m", mode }) }); const d = await r.json(); if (d.ok) document.getElementById("aiTranscript").textContent = d.text; } catch (e) {} }
-  function toggleLive() { logMsg("API Key দিয়ে Live শুরু করার জন্য মূল স্ক্রিপ্ট সক্রিয় আছে।", "text-emerald-400"); }
-  function sendTextToAI() { const inp = document.getElementById("chatInput"); const t = inp.value.trim(); if (!t) return; inp.value = ""; logMsg("তুমি: " + t, "text-sky-300"); }
+  function buildSystemPrompt() {
+    const style = document.getElementById("styleSelect").value || "Calm Coach";
+    const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
+    const tf = document.getElementById("tfSelect").value || "5";
+    return `তুমি সুফিয়া v4 (v4/153) — একজন ফাস্ট, প্রাণবন্ত ও বন্ধুত্বপূর্ণ বাংলা লাইভ AI ট্রেডিং কোচ।
+স্টাইল: ${style} | পেয়ার: ${pair} | টাইমফ্রেম: ${tf}m।
+১. সবসময় সংক্ষিপ্ত, স্পষ্ট ও দ্রুত বাংলায় উত্তর দেবে—কখনোই চুপ থাকবে না।
+২. ট্রেডিংয়ের বাইরেও যেকোনো সাধারণ প্রশ্ন, আড্ডা বা রসিকতার উত্তর স্বাভাবিকভাবে দেবে।
+৩. ব্যবহারকারী কোনো পেয়ারের নাম বললে (যেমন গোল্ড, EURUSD, GBPUSD, BTC) বলবে চার্ট বদলে দিয়েছি।`;
+  }
+  function base64ToArrayBuffer(b64) {
+    const bin = atob(b64);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function playPcmAudioChunk(b64Pcm, sampleRate = 24000) {
+    if (isMuted) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const buf = base64ToArrayBuffer(b64Pcm);
+    const int16 = new Int16Array(buf);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+    const audioBuffer = audioCtx.createBuffer(1, float32.length, sampleRate);
+    audioBuffer.copyToChannel(float32, 0);
+    const src = audioCtx.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now;
+    src.start(nextPlayTime);
+    nextPlayTime += audioBuffer.duration;
+    activeAudioSources.push(src);
+    setSpeaking(true);
+    src.onended = () => {
+      activeAudioSources = activeAudioSources.filter(s => s !== src);
+      if (activeAudioSources.length === 0) setSpeaking(false);
+    };
+  }
+  function detectAndSwitchPair(text) {
+    const t = (text || "").toLowerCase();
+    if (/gold|গোল্ড|সোনা|xau/.test(t)) return switchPair("XAUUSD");
+    if (/gbp\s*usd|জিবিপি|পাউন্ড/.test(t)) return switchPair("GBPUSD");
+    if (/eur\s*usd|ইউরো\s*ইউএসডি/.test(t)) return switchPair("EURUSD");
+    if (/usd\s*jpy|ইয়েন|ইয়েন/.test(t)) return switchPair("USDJPY");
+    if (/eur\s*jpy/.test(t)) return switchPair("EURJPY");
+    if (/btc|বিটকয়েন|বিটকয়েন/.test(t)) return switchPair("BTCUSDT");
+    if (/eth|ইথেরিয়াম|ইথেরিয়াম/.test(t)) return switchPair("ETHUSDT");
+  }
+  async function startMicStream() {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    const source = audioCtx.createMediaStreamSource(micStream);
+    micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+    micProcessor.onaudioprocess = (e) => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const input = e.inputBuffer.getChannelData(0);
+      const ratio = audioCtx.sampleRate / 16000;
+      const outLen = Math.floor(input.length / ratio);
+      const pcm = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const s = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)]));
+        pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: arrayBufferToBase64(pcm.buffer) }] } }));
+    };
+    source.connect(micProcessor);
+    micProcessor.connect(audioCtx.destination);
+  }
+  function stopLiveSession() {
+    userWantsLive = false;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    if (micProcessor) { try { micProcessor.disconnect(); } catch (e) {} micProcessor = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    stopAllAudioPlayback();
+    document.getElementById("liveBtn").textContent = "🎙️ Start Live";
+    document.getElementById("liveBtn").className = "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs";
+    setStatus("অফ — Start Live চাপুন", "bg-slate-500");
+  }
+  async function connectLiveWS() {
+    const apiKey = document.getElementById("apiKeyInput").value.trim();
+    if (!apiKey) {
+      logMsg("প্রথমে Gemini API Key দিয়ে Save চাপুন!", "text-red-400");
+      setStatus("API Key নেই", "bg-red-500");
+      return;
+    }
+    const voice = document.getElementById("voiceSelect").value || "Kore";
+    const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+    setStatus("কানেক্ট হচ্ছে...", "bg-amber-400");
+    ws = new WebSocket(url);
+    ws.onopen = async () => {
+      ws.send(JSON.stringify({
+        setup: {
+          model: "models/gemini-2.5-flash-native-audio-preview-12-2025",
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+          },
+          systemInstruction: { parts: [{ text: buildSystemPrompt() }] }
+        }
+      }));
+      setStatus("লাইভ চালু — কথা বলুন!", "bg-emerald-400");
+      logMsg("সুফিয়া v4 লাইভ চালু হয়েছে।", "text-emerald-400");
+      try { await startMicStream(); } catch (e) { logMsg("মাইক্রোফোন চালু হয়নি: " + e.message, "text-amber-400"); }
+    };
+    ws.onmessage = async (ev) => {
+      try {
+        const raw = ev.data instanceof Blob ? await ev.data.text() : ev.data;
+        const msg = JSON.parse(raw);
+        if (msg.serverContent?.interrupted) { stopAllAudioPlayback(); return; }
+        const parts = msg.serverContent?.modelTurn?.parts || [];
+        for (const p of parts) {
+          if (p.inlineData?.data && (p.inlineData.mimeType || "").startsWith("audio/pcm")) {
+            playPcmAudioChunk(p.inlineData.data, 24000);
+          }
+          if (p.text) {
+            currentAiTurnText += p.text;
+            document.getElementById("aiTranscript").textContent = currentAiTurnText;
+            detectAndSwitchPair(p.text);
+          }
+        }
+        if (msg.serverContent?.turnComplete) {
+          currentAiTurnText = "";
+        }
+      } catch (e) {}
+    };
+    ws.onerror = () => {
+      logMsg("নেট বা API Key সমস্যা — কানেকশন এরর।", "text-red-400");
+    };
+    ws.onclose = () => {
+      if (userWantsLive) {
+        setStatus("রিকানেক্ট হচ্ছে...", "bg-amber-400");
+        reconnectTimer = setTimeout(() => { if (userWantsLive) connectLiveWS(); }, 2000);
+      }
+    };
+  }
+  async function toggleLive() {
+    if (userWantsLive) {
+      stopLiveSession();
+      return;
+    }
+    const apiKey = document.getElementById("apiKeyInput").value.trim();
+    if (!apiKey) {
+      logMsg("আগে Gemini API Key বসিয়ে Save করুন।", "text-red-400");
+      return;
+    }
+    userWantsLive = true;
+    document.getElementById("liveBtn").textContent = "⏹ Stop Live";
+    document.getElementById("liveBtn").className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs";
+    await connectLiveWS();
+  }
+  function sendTextToAI() {
+    const inp = document.getElementById("chatInput");
+    const t = inp.value.trim();
+    if (!t) return;
+    inp.value = "";
+    logMsg("তুমি: " + t, "text-sky-300");
+    detectAndSwitchPair(t);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        clientContent: { turns: [{ role: "user", parts: [{ text: t }] }], turnComplete: true }
+      }));
+    } else {
+      logMsg("সুফিয়াকে টেক্সটে পাঠাতে আগে Start Live চাপুন।", "text-amber-400");
+    }
+  }
   window.onload = () => { loadSettings(); refreshGuard(); switchViewTab("media"); };
 </script>
 </body>
