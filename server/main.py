@@ -14,9 +14,12 @@ from pydantic import BaseModel
 app = FastAPI(title="Trading Guard + Sufia v4 Live AI")
 
 # -------------------------
-# Trading Guard State
+# Trading Guard State (Persistent JSON)
 # -------------------------
-STATE = {
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+STATE_FILE = os.path.join(DATA_DIR, "guard_state.json")
+
+DEFAULT_STATE = {
     "date": datetime.date.today().isoformat(),
     "trades_today": 0,
     "pnl_pct": 0.0,
@@ -30,6 +33,35 @@ STATE = {
 }
 
 
+def load_state():
+    """সার্ভার চালু হলে data/guard_state.json থেকে সংরক্ষিত ডাটা লোড করে।"""
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        if os.path.exists(STATE_FILE):
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+                if isinstance(saved, dict):
+                    merged = dict(DEFAULT_STATE)
+                    merged.update(saved)
+                    return merged
+    except Exception:
+        pass
+    return dict(DEFAULT_STATE)
+
+
+def save_state():
+    """প্রতিটি পরিবর্তনের সাথে সাথে data/guard_state.json ফাইলে ডাটা সেভ করে।"""
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(STATE, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+STATE = load_state()
+
+
 def reset_if_new_day():
     today = datetime.date.today().isoformat()
     if STATE["date"] != today:
@@ -39,6 +71,7 @@ def reset_if_new_day():
         STATE["consecutive_losses"] = 0
         STATE["blocked"] = False
         STATE["block_reason"] = ""
+        save_state()
 
 
 def evaluate_guard():
@@ -51,40 +84,7 @@ def evaluate_guard():
     elif STATE["consecutive_losses"] >= STATE["max_consec_losses"]:
         STATE["blocked"] = True
         STATE["block_reason"] = f"{STATE['max_consec_losses']} consecutive losses."
-
-
-class TradeLogIn(BaseModel):
-    pnl_pct: float
-    pair: Optional[str] = "EURUSD"
-    note: Optional[str] = ""
-
-
-class UnlockIn(BaseModel):
-    pin: Optional[str] = "1234"
-
-
-class ScanIn(BaseModel):
-    api_key: str
-    image_base64: str
-    mime_type: str = "image/jpeg"
-    pair: str = "EURUSD"
-    market: str = "TradingView/Forex"
-    timeframe: str = "5m"
-    mode: str = "normal"  # normal | deep | signal
-
-
-@app.get("/", response_class=HTMLResponse)
-def root():
-    return HTMLResponse('<meta http-equiv="refresh" content="0; url=/coach" />')
-
-
-@app.get("/api/status")
-def api_status():
-    reset_if_new_day()
-    evaluate_guard()
-    return JSONResponse(STATE)
-
-
+    save_state()
 @app.post("/api/log_trade")
 def api_log_trade(item: TradeLogIn):
     reset_if_new_day()
@@ -101,6 +101,30 @@ def api_log_trade(item: TradeLogIn):
         "note": item.note,
     })
     evaluate_guard()
+    save_state()
+    return JSONResponse(STATE)
+
+
+@app.post("/api/unlock")
+def api_unlock(item: UnlockIn):
+    expected_pin = os.environ.get("GUARD_PIN", "1234")
+    if item.pin != expected_pin:
+        return JSONResponse({"ok": False, "error": "Wrong PIN"}, status_code=403)
+    STATE["blocked"] = False
+    STATE["block_reason"] = ""
+    save_state()
+    return JSONResponse({"ok": True, "state": STATE})
+
+
+@app.post("/api/reset_day")
+def api_reset_day():
+    STATE["date"] = datetime.date.today().isoformat()
+    STATE["trades_today"] = 0
+    STATE["pnl_pct"] = 0.0
+    STATE["consecutive_losses"] = 0
+    STATE["blocked"] = False
+    STATE["block_reason"] = ""
+    save_state()
     return JSONResponse(STATE)
 
 
