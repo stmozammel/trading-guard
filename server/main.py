@@ -354,15 +354,15 @@ COACH_HTML = r"""<!DOCTYPE html>
     <!-- Dual View: TradingView Live Chart & Photo/Camera/Screen -->
     <div class="glass rounded-2xl p-3 space-y-2.5">
       <div class="grid grid-cols-2 gap-2">
-        <button id="tabChartBtn" onclick="switchViewTab('chart')" class="bg-emerald-600 text-white font-bold py-1.5 rounded-xl text-[11px]">📊 Live Chart (TradingView)</button>
-        <button id="tabMediaBtn" onclick="switchViewTab('media')" class="bg-slate-800 text-slate-300 font-semibold py-1.5 rounded-xl text-[11px]">👁️ Photo / Camera / Screen</button>
+        <button id="tabChartBtn" onclick="switchViewTab('chart')" class="bg-slate-800 text-slate-300 font-semibold py-1.5 rounded-xl text-[11px]">📊 Live Chart (TradingView)</button>
+        <button id="tabMediaBtn" onclick="switchViewTab('media')" class="bg-emerald-600 text-white font-bold py-1.5 rounded-xl text-[11px]">👁️ Photo / Camera / Screen</button>
       </div>
 
-      <div id="chartTabBox" class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950 h-72">
+      <div id="chartTabBox" class="hidden rounded-xl overflow-hidden border border-slate-700 bg-slate-950 h-72">
         <div id="tv_chart_container" class="w-full h-full"></div>
       </div>
 
-      <div id="mediaTabBox" class="hidden relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 min-h-[220px] flex items-center justify-center">
+      <div id="mediaTabBox" class="relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 min-h-[220px] flex items-center justify-center">
         <video id="previewVideo" autoplay playsinline muted class="hidden w-full max-h-72 object-contain bg-black"></video>
         <img id="previewImg" class="hidden w-full max-h-72 object-contain bg-black" alt="Chart Preview" />
         <div id="mediaPlaceholder" class="text-center p-4 space-y-1">
@@ -400,7 +400,7 @@ COACH_HTML = r"""<!DOCTYPE html>
       </div>
 
       <div class="flex gap-2">
-        <input id="chatInput" placeholder="সুফিয়াকে কিছু বলো বা পেয়ার লিখো (যেমন: ক্যামেরা খোলো / চার্ট মার্ক করো)"
+        <input id="chatInput" placeholder="সুফিয়াকে কিছু বলো বা পেয়ার লিখো (যেমন: গোল্ডের চার্ট খোলো / চার্ট মার্ক করো)"
           onkeydown="if(event.key==='Enter') sendTextToAI();"
           class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
         <button onclick="sendTextToAI()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 rounded-xl text-xs">পাঠাও</button>
@@ -581,6 +581,8 @@ COACH_HTML = r"""<!DOCTYPE html>
     document.getElementById("voiceSelect").value = v;
     document.getElementById("styleSelect").value = s;
     document.getElementById("pairInput").value = p;
+    const preset = document.getElementById("pairPreset");
+    if (preset) preset.value = p;
   }
 
   async function refreshGuard() {
@@ -686,8 +688,41 @@ COACH_HTML = r"""<!DOCTYPE html>
     loadTradingViewChart();
   }
 
+  function switchPair(pairCode) {
+    const clean = (pairCode || "").toUpperCase().replace(/[^A-Z0-9]/g, "").trim();
+    if (!clean) return;
+    document.getElementById("pairInput").value = clean;
+    const preset = document.getElementById("pairPreset");
+    if (preset) {
+      const exists = Array.from(preset.options).some(o => o.value === clean);
+      if (exists) preset.value = clean;
+    }
+    switchViewTab("chart");
+    setTimeout(() => {
+      loadTradingViewChart();
+    }, 80);
+    logMsg(`অটো চার্ট বদলানো হয়েছে: ${clean}`, "text-emerald-400");
+  }
+
+  function detectPairFromText(text) {
+    const t = (text || "").toLowerCase();
+    const pairs = [
+      { k: /(eurusd|eur\/usd|eur\s+usd|ইউরো\s*ইউএসডি|ইউরোইউএসডি|ইউরো)/i, v: "EURUSD" },
+      { k: /(gbpusd|gbp\/usd|gbp\s+usd|পাউন্ড|জিবিপি)/i, v: "GBPUSD" },
+      { k: /(usdjpy|usd\/jpy|usd\s+jpy|ইয়েন|ইয়েন|জেপিওয়াই|জেপিওয়াই)/i, v: "USDJPY" },
+      { k: /(eurjpy|eur\/jpy|eur\s+jpy|ইউরো\s*জেপিওয়াই|ইউরো\s*ইয়েন)/i, v: "EURJPY" },
+      { k: /(xauusd|xau\/usd|xau\s+usd|gold|গোল্ড|সোনা|সোনার|এক্সএইউ)/i, v: "XAUUSD" },
+      { k: /(btcusdt|btc\/usdt|btc|bitcoin|বিটকয়েন|বিটকয়েন|বিটিসি)/i, v: "BTCUSDT" },
+      { k: /(ethusdt|eth\/usdt|eth|ethereum|ইথেরিয়াম|ইথেরিয়াম|ইটিএইচ)/i, v: "ETHUSDT" },
+    ];
+    for (const p of pairs) {
+      if (p.k.test(t)) return p.v;
+    }
+    return null;
+  }
+
   function mapToTVSymbol(pair) {
-    const p = (pair || "EURUSD").toUpperCase().replace("/", "").trim();
+    const p = (pair || "EURUSD").toUpperCase().replace(/[^A-Z0-9]/g, "").trim();
     if (p.includes("BTC")) return `BINANCE:${p}`;
     if (p.includes("ETH")) return `BINANCE:${p}`;
     if (p.includes("XAU") || p.includes("GOLD")) return "OANDA:XAUUSD";
@@ -698,7 +733,15 @@ COACH_HTML = r"""<!DOCTYPE html>
     const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
     const tf = document.getElementById("tfSelect").value || "5";
     const container = document.getElementById("tv_chart_container");
+    if (!container) return;
+    switchViewTab("chart");
     container.innerHTML = "";
+    const widgetId = "tv_widget_" + Date.now();
+    const inner = document.createElement("div");
+    inner.id = widgetId;
+    inner.style.width = "100%";
+    inner.style.height = "100%";
+    container.appendChild(inner);
     try {
       new TradingView.widget({
         autosize: true,
@@ -712,9 +755,8 @@ COACH_HTML = r"""<!DOCTYPE html>
         enable_publishing: false,
         hide_side_toolbar: true,
         allow_symbol_change: true,
-        container_id: "tv_chart_container"
+        container_id: widgetId
       });
-      switchViewTab("chart");
       logMsg(`TradingView চার্ট লোড হয়েছে: ${pair} (${tf}m)`, "text-emerald-400");
     } catch (e) {
       logMsg("TradingView লোড এরর: " + e.message, "text-red-400");
@@ -724,17 +766,14 @@ COACH_HTML = r"""<!DOCTYPE html>
   function buildSystemPrompt() {
     const style = document.getElementById("styleSelect").value;
     const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
-    return `তুমি সুফিয়া v4 (v4/153) — একজন প্রাণবন্ত, হাসিখুশি, বুদ্ধিমান এবং মানুষের মতো রসবোধসম্পন্ন প্রো-লেভেল মেয়ে AI ট্রেডিং কোচ ও সেরা বন্ধু।
-তোমার কথা বলার ধরন: ${style}। বর্তমান চার্ট পেয়ার: ${pair}।
-তোমার প্রো ট্রেডিং নলেজ:
-- Supply & Demand, Multi-Level SNR (সাপোর্ট-রেজিস্ট্যান্স), SMC/ICT, BOS/CHoCH, FVG (Fair Value Gap), Order Block, Liquidity Sweep, Breaker Block, Candle Psychology, Trendline, Volume ও কঠোর Risk Management।
-অটো বাটন কন্ট্রোল নিয়ম:
-- ব্যবহারকারী যদি ক্যামেরা, স্ক্রিন শেয়ার, ফটো আপলোড, চার্ট স্ক্রিনশট/মার্ক, ডিপ স্ক্যান, সিগন্যাল, ডাউনলোড বা পেয়ার/টাইমফ্রেম বদলাতে বলে, তাহলে মুখে উত্তর দেওয়ার পাশাপাশি প্রয়োজনে বলবে "আমি এখন ক্যামেরা চালু করছি", "স্ক্রিন শেয়ার ওপেন করছি", "চার্ট ক্যাপচার ও মার্ক করছি", "ফটো ওপেন করছি" ইত্যাদি—সিস্টেম সাথে সাথে বাটন ক্লিক করে দেবে।
-নিয়ম:
-1. মানুষের মতো সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় কথা বলবে এবং কখনোই চুপ করে থাকবে না।
-2. শুধু ট্রেডিং না—ব্যবহারকারী আড্ডা, মজা, রসিকতা বা যেকোনো সাধারণ বিষয়ে কথা বললে আন্তরিকভাবে জবাব দেবে।
-3. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বললে সাথে সাথে থেমে যাবে।
-4. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা স্পষ্ট দেখবে শুধু তাই বলবে।`;
+    return `তুমি সুফিয়া v4 (v4/153) — একজন অত্যন্ত ফাস্ট, প্রাণবন্ত, বুদ্ধিমান ও রসবোধসম্পন্ন AI ট্রেডিং কোচ ও সেরা বন্ধু।
+তোমার কথা বলার ধরন: ${style}। বর্তমান পেয়ার: ${pair}।
+মূল নিয়ম (দ্রুত ও স্বাভাবিক উত্তর):
+1. কখনোই চুপ থাকবে না। ব্যবহারকারী যা বলবে তার উত্তর সাথে সাথে, সংক্ষিপ্ত ও প্রাণবন্ত বাংলায় দেবে।
+2. ট্রেডিং (SNR, Supply/Demand, SMC/ICT, FVG, Order Block, Candle Psychology, Risk Management) ছাড়াও পৃথিবীর যেকোনো সাধারণ জ্ঞান, আড্ডা, মজা বা গল্পের সুন্দর জবাব দেবে।
+3. ব্যবহারকারী যদি ক্যামেরা, স্ক্রিন শেয়ার, ফটো আপলোড, চার্ট মার্ক বা পেয়ার বদলাতে বলে, তাহলে মুখে বলবে "এখন XAUUSD চার্ট খুলছি" বা "ক্যামেরা চালু করছি"—সিস্টেম সাথে সাথে কাজ করবে।
+4. কথার মাঝখানে "থামো" বা "চুপ" বললে সাথে সাথে থেমে যাবে।
+5. ছবিতে যা স্পষ্ট দেখা যায় শুধু তাই বলবে।`;
   }
 
   function stopAllAudioPlayback() {
@@ -846,7 +885,7 @@ COACH_HTML = r"""<!DOCTYPE html>
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({
             clientContent: {
-              turns: [{ role: "user", parts: [{ text: "আমি অনলাইনে এসেছি। আমাকে বাংলায় ছোট করে সালাম দিয়ে বলো যে তুমি সুফিয়া v4 এবং এখন সব বাটন অটো ক্লিক করতে পারবে।" }] }],
+              turns: [{ role: "user", parts: [{ text: "আমি অনলাইনে এসেছি। আমাকে বাংলায় ছোট করে সালাম দিয়ে বলো যে তুমি সুফিয়া v4 এবং এখন সব বাটন অটো ক্লিক ও চার্ট বদল করতে পারবে।" }] }],
               turnComplete: true
             }
           }));
@@ -878,6 +917,7 @@ COACH_HTML = r"""<!DOCTYPE html>
         if (sc.outputTranscription && sc.outputTranscription.text) {
           currentAiTurnText += sc.outputTranscription.text;
           document.getElementById("aiTranscript").textContent = currentAiTurnText;
+          executeAiAutoAction(currentAiTurnText);
         }
 
         if (sc.turnComplete) {
@@ -923,6 +963,14 @@ COACH_HTML = r"""<!DOCTYPE html>
     else if (/(চার্ট ক্যাপচার ও মার্ক|স্ক্রিনশট নিচ্ছি|সাপোর্ট.*মার্ক করছি)/i.test(t)) captureLiveChartAndMark();
     else if (/(ফটো ওপেন|ফটো আপলোড ওপেন|গ্যালারি ওপেন)/i.test(t)) openPhotoPicker();
     else if (/(ডাউনলোড করছি|ডাউনলোড করে দিচ্ছি)/i.test(t)) downloadMarkedChart();
+
+    if (/(চার্ট|বদল|খুলছি|লোড করছি|দেখাচ্ছি|পরিবর্তন|চলে যাচ্ছি|নিয়ে যাচ্ছি|নিয়ে যাচ্ছি)/i.test(t)) {
+      const detected = detectPairFromText(t);
+      const currentPair = (document.getElementById("pairInput").value || "").toUpperCase().trim();
+      if (detected && detected !== currentPair) {
+        switchPair(detected);
+      }
+    }
   }
 
   async function startMicStream() {
@@ -1391,23 +1439,10 @@ COACH_HTML = r"""<!DOCTYPE html>
       }
     }
 
-    const pairs = [
-      { k: /(eurusd|ইউরো)/i, v: "EURUSD" },
-      { k: /(gbpusd|পাউন্ড)/i, v: "GBPUSD" },
-      { k: /(usdjpy|ইয়েন|ইয়েন)/i, v: "USDJPY" },
-      { k: /(eurjpy)/i, v: "EURJPY" },
-      { k: /(xauusd|gold|গোল্ড|সোনা)/i, v: "XAUUSD" },
-      { k: /(btc|বিটকয়েন|বিটকয়েন)/i, v: "BTCUSDT" },
-      { k: /(eth|ইথেরিয়াম|ইথেরিয়াম)/i, v: "ETHUSDT" },
-    ];
-    for (const p of pairs) {
-      if (p.k.test(t)) {
-        document.getElementById("pairInput").value = p.v;
-        document.getElementById("pairPreset").value = p.v;
-        loadTradingViewChart();
-        handled = true;
-        break;
-      }
+    const detectedPair = detectPairFromText(t);
+    if (detectedPair) {
+      switchPair(detectedPair);
+      handled = true;
     }
 
     if (handled) {
@@ -1450,7 +1485,7 @@ COACH_HTML = r"""<!DOCTYPE html>
   window.onload = () => {
     loadSettings();
     refreshGuard();
-    loadTradingViewChart();
+    switchViewTab("media");
   };
 </script>
 </body>
