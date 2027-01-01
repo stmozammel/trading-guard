@@ -1,5 +1,3 @@
-from server.guard_extra import router as guard_extra_router
-app.include_router(guard_extra_router)
 
 import os
 import json
@@ -1005,3 +1003,6 @@ def root():
 @app.get("/coach", response_class=HTMLResponse)
 def coach():
     return COACH_HTML
+
+from server.guard_extra import router as guard_extra_router
+app.include_router(guard_extra_router)
