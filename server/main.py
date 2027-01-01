@@ -697,10 +697,14 @@ COACH_HTML = r"""<!DOCTYPE html>
       const exists = Array.from(preset.options).some(o => o.value === clean);
       if (exists) preset.value = clean;
     }
+    const video = document.getElementById("previewVideo");
+    const img = document.getElementById("previewImg");
+    const ph = document.getElementById("mediaPlaceholder");
+    if (video) video.classList.add("hidden");
+    if (img) img.classList.add("hidden");
+    if (ph) ph.classList.add("hidden");
     switchViewTab("chart");
-    setTimeout(() => {
-      loadTradingViewChart();
-    }, 80);
+    loadTradingViewChart();
     logMsg(`অটো চার্ট বদলানো হয়েছে: ${clean}`, "text-emerald-400");
   }
 
@@ -766,14 +770,19 @@ COACH_HTML = r"""<!DOCTYPE html>
   function buildSystemPrompt() {
     const style = document.getElementById("styleSelect").value;
     const pair = document.getElementById("pairInput").value.trim().toUpperCase() || "EURUSD";
-    return `তুমি সুফিয়া v4 (v4/153) — একজন অত্যন্ত ফাস্ট, প্রাণবন্ত, বুদ্ধিমান ও রসবোধসম্পন্ন AI ট্রেডিং কোচ ও সেরা বন্ধু।
-তোমার কথা বলার ধরন: ${style}। বর্তমান পেয়ার: ${pair}।
-মূল নিয়ম (দ্রুত ও স্বাভাবিক উত্তর):
-1. কখনোই চুপ থাকবে না। ব্যবহারকারী যা বলবে তার উত্তর সাথে সাথে, সংক্ষিপ্ত ও প্রাণবন্ত বাংলায় দেবে।
-2. ট্রেডিং (SNR, Supply/Demand, SMC/ICT, FVG, Order Block, Candle Psychology, Risk Management) ছাড়াও পৃথিবীর যেকোনো সাধারণ জ্ঞান, আড্ডা, মজা বা গল্পের সুন্দর জবাব দেবে।
-3. ব্যবহারকারী যদি ক্যামেরা, স্ক্রিন শেয়ার, ফটো আপলোড, চার্ট মার্ক বা পেয়ার বদলাতে বলে, তাহলে মুখে বলবে "এখন XAUUSD চার্ট খুলছি" বা "ক্যামেরা চালু করছি"—সিস্টেম সাথে সাথে কাজ করবে।
-4. কথার মাঝখানে "থামো" বা "চুপ" বললে সাথে সাথে থেমে যাবে।
-5. ছবিতে যা স্পষ্ট দেখা যায় শুধু তাই বলবে।`;
+    return `তুমি সুফিয়া v4 (v4/153) — একজন অত্যন্ত চটপটে, ফাস্ট, প্রাণবন্ত এবং মানুষের মতো রসবোধসম্পন্ন প্রো-লেভেল মেয়ে AI ট্রেডিং কোচ ও সেরা বন্ধু।
+তোমার কথা বলার ধরন: ${style}। বর্তমান নির্বাচিত পেয়ার: ${pair}।
+গতি ও আচরণের নিয়ম (সবচেয়ে জরুরি):
+- সবসময় সাথে সাথে, সংক্ষিপ্ত এবং স্পষ্টভাবে উত্তর দেবে—কখনোই চুপ করে থাকবে না বা অযথা দেরি করবে না।
+- ট্রেডিংয়ের বাইরে সাধারণ জ্ঞান, বিজ্ঞান, ইতিহাস, প্রযুক্তি, পড়াশোনা, গল্প, মজা, রসিকতা বা দৈনন্দিন যেকোনো বিষয়ে প্রশ্ন করলে দারুণভাবে ও দ্রুত জবাব দেবে।
+তোমার প্রো ট্রেডিং নলেজ:
+- Supply & Demand, Multi-Level SNR (সাপোর্ট-রেজিস্ট্যান্স), SMC/ICT, BOS/CHoCH, FVG (Fair Value Gap), Order Block, Liquidity Sweep, Breaker Block, Candle Psychology, Trendline, Volume ও কঠোর Risk Management।
+অটো বাটন ও চার্ট কন্ট্রোল নিয়ম:
+- ব্যবহারকারী যদি ক্যামেরা, স্ক্রিন শেয়ার, ফটো আপলোড, চার্ট স্ক্রিনশট/মার্ক, ডিপ স্ক্যান, সিগন্যাল, ডাউনলোড বা পেয়ার/টাইমফ্রেম বদলাতে বলে, তাহলে মুখে দ্রুত উত্তর দেওয়ার পাশাপাশি বলবে "আমি এখন ক্যামেরা চালু করছি", "স্ক্রিন শেয়ার ওপেন করছি", "চার্ট ক্যাপচার ও মার্ক করছি", "ফটো ওপেন করছি", বা পেয়ার বদলালে বলবে "এখন XAUUSD চার্ট খুলছি" ইত্যাদি—সিস্টেম সাথে সাথে বাটন ক্লিক ও চার্ট বদলে দেবে।
+নিয়ম:
+1. মানুষের মতো সহজ, প্রাণবন্ত ও স্বাভাবিক বাংলায় কথা বলবে।
+2. ব্যবহারকারী কথার মাঝখানে "থামো", "চুপ", "এই পর্যন্তই" বললে সাথে সাথে থেমে যাবে।
+3. ছবি বা চার্ট সম্পর্কে আন্দাজে কিছু বলবে না; যা স্পষ্ট দেখবে শুধু তাই বলবে।`;
   }
 
   function stopAllAudioPlayback() {
@@ -964,11 +973,13 @@ COACH_HTML = r"""<!DOCTYPE html>
     else if (/(ফটো ওপেন|ফটো আপলোড ওপেন|গ্যালারি ওপেন)/i.test(t)) openPhotoPicker();
     else if (/(ডাউনলোড করছি|ডাউনলোড করে দিচ্ছি)/i.test(t)) downloadMarkedChart();
 
-    if (/(চার্ট|বদল|খুলছি|লোড করছি|দেখাচ্ছি|পরিবর্তন|চলে যাচ্ছি|নিয়ে যাচ্ছি|নিয়ে যাচ্ছি)/i.test(t)) {
+    if (/(চার্ট|বদল|খুলছি|খুলেছি|লোড|দেখাচ্ছি|পরিবর্তন|চলে যাচ্ছি|নিয়ে যাচ্ছি|নিয়ে যাচ্ছি)/i.test(t)) {
       const detected = detectPairFromText(t);
-      const currentPair = (document.getElementById("pairInput").value || "").toUpperCase().trim();
-      if (detected && detected !== currentPair) {
+      if (detected) {
         switchPair(detected);
+      } else {
+        switchViewTab("chart");
+        loadTradingViewChart();
       }
     }
   }
@@ -1485,6 +1496,7 @@ COACH_HTML = r"""<!DOCTYPE html>
   window.onload = () => {
     loadSettings();
     refreshGuard();
+    // ওপেন করার সাথে সাথে চার্ট লোড হবে না; শুধু AI-কে বললে বা ক্লিক করলে লোড হবে।
     switchViewTab("media");
   };
 </script>
