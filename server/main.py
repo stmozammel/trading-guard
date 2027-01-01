@@ -541,7 +541,7 @@ COACH_HTML = r"""<!DOCTYPE html>
 
     function executeVoiceOrTextCommand(text) {
       const t = (text || "").toLowerCase();
-      if (/থামো|চুপ|stop talking/.test(t)) {
+      if (/থামো|চুপ|stop talking|এই পর্যন্তই/.test(t)) {
         stopAllAudioPlayback();
         return;
       }
@@ -550,14 +550,42 @@ COACH_HTML = r"""<!DOCTYPE html>
         switchPair(detected);
         return;
       }
-      if (/মার্ক|ক্যাপচার|স্ক্রিনশট/.test(t)) {
+      if (/১\s*মিনিট|1\s*মিনিট|1m/.test(t)) {
+        switchPair(document.getElementById("pairInput").value, "1");
+      } else if (/৫\s*মিনিট|5\s*মিনিট|5m/.test(t)) {
+        switchPair(document.getElementById("pairInput").value, "5");
+      } else if (/১৫\s*মিনিট|15\s*মিনিট|15m/.test(t)) {
+        switchPair(document.getElementById("pairInput").value, "15");
+      } else if (/১\s*ঘন্টা|1\s*ঘন্টা|1h/.test(t)) {
+        switchPair(document.getElementById("pairInput").value, "1H");
+      } else if (/৪\s*ঘন্টা|4\s*ঘন্টা|4h/.test(t)) {
+        switchPair(document.getElementById("pairInput").value, "4H");
+      } else if (/মার্ক|ক্যাপচার|স্ক্রিনশট/.test(t)) {
         captureLiveChartAndMark();
-      } else if (/ডাউনলোড/.test(t)) {
+      } else if (/ডিপ স্ক্যান|deep scan/.test(t)) {
+        triggerScan("deep_all_snr");
+      } else if (/সিগন্যাল|signal/.test(t)) {
+        triggerScan("signal");
+      } else if (/ডাউনলোড|download/.test(t)) {
         downloadMarkedChart();
-      } else if (/ক্যামেরা/.test(t)) {
+      } else if (/ক্যামেরা|camera/.test(t)) {
         startCamera();
-      } else if (/স্ক্রিন/.test(t)) {
+      } else if (/স্ক্রিন|screen/.test(t)) {
         startScreenShare();
+      } else if (/মিউট|mute/.test(t)) {
+        if (!isMuted) toggleMute();
+      } else if (/আনমিউট|unmute/.test(t)) {
+        if (isMuted) toggleMute();
+      } else if (/লাইভ চার্ট|চার্ট ট্যাব/.test(t)) {
+        switchViewTab("chart");
+      } else if (/ফটো ট্যাব|ছবি ট্যাব/.test(t)) {
+        switchViewTab("media");
+      } else if (/সেভ|save/.test(t)) {
+        saveSettings();
+      } else if (/রিসেট|reset/.test(t)) {
+        resetDay();
+      } else if (/স্টপ লাইভ|বন্ধ করো|stop live/.test(t)) {
+        if (isLive) toggleLive();
       }
     }
 
@@ -565,10 +593,13 @@ COACH_HTML = r"""<!DOCTYPE html>
       const pair = document.getElementById("pairInput").value || "EURUSD";
       const tf = document.getElementById("tfSelect").value || "5";
       return (
-        `তুমি সুফিয়া v4 — ব্যবহারকারীর দ্রুত, প্রাণবন্ত ও বন্ধুত্বপূর্ণ বাংলা AI ট্রেডিং কোচ ও সহকারী। ` +
-        `বর্তমান পেয়ার: ${pair}, টাইমফ্রেম: ${tf}। ` +
-        `সবসময় খুব দ্রুত, সংক্ষেপে এবং স্বাভাবিক বাংলায় জবাব দেবে — কখনোই চুপ থাকবে না। ` +
-        `ট্রেডিং (SNR, SMC, FVG, Order Block, Discipline) ছাড়াও সাধারণ জ্ঞান, আড্ডা, মজা ও যেকোনো প্রশ্নের উত্তর সুন্দরভাবে দেবে।`
+        `তুমি সুফিয়া v4 — ব্যবহারকারীর সবচেয়ে প্রাণবন্ত, বুদ্ধিমান এবং বন্ধুত্বপূর্ণ বাংলা AI ট্রেডিং কোচ ও সহকারী।\n` +
+        `বর্তমান পেয়ার: ${pair}, টাইমফ্রেম: ${tf}।\n\n` +
+        `মূল নিয়মাবলি:\n` +
+        `১. সবসময় কথা বলবে, কখনোই চুপ থাকবে না। উত্তর হবে দ্রুত, স্পষ্ট, স্বাভাবিক এবং মানুষের মতো প্রাণবন্ত বাংলায়।\n` +
+        `২. প্রো ট্রেডিং নলেজ: SMC (Smart Money Concept), SNR (Support & Resistance), FVG, Order Block, Supply/Demand, BOS/CHoCH, Liquidity Sweep এবং Risk/Discipline Management সম্পর্কে তোমার গভীর ও বাস্তব অভিজ্ঞতাসম্পন্ন জ্ঞান রয়েছে।\n` +
+        `৩. সাধারণ জ্ঞান ও আড্ডা: ট্রেডিংয়ের বাইরেও যেকোনো বিষয়—দৈনন্দিন জীবন, প্রযুক্তি, বিজ্ঞান, ইতিহাস, মজা বা আড্ডায় মানুষের মতো সুন্দরভাবে ও বুদ্ধিমত্তার সাথে কথা বলবে।\n` +
+        `৪. বাটন ও চার্ট কন্ট্রোল: ব্যবহারকারী যদি কোনো চার্ট বদলাতে, টাইমফ্রেম পাল্টাতে, মার্ক করতে, স্ক্যান করতে, ক্যামেরা/স্ক্রিন চালু করতে বা ডাউনলোড করতে বলে, সাথে সাথেই আত্মবিশ্বাসের সাথে বাংলায় উত্তর দিয়ে তা নিশ্চিত করবে (যেমন: "হ্যাঁ, গোল্ডের চার্ট খুলে দিচ্ছি!")।`
       );
     }
 
