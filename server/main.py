@@ -335,7 +335,7 @@ COACH_HTML = r"""<!DOCTYPE html>
       </button>
     </div>
 
-    <div id="tvChartContainer" class="hidden w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800" style="height: 360px;"></div>
+    <div id="tvChartContainer" class="hidden w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800" style="height: 480px;"></div>
 
     <div id="mediaContainer" class="w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center relative" style="min-height: 260px;">
       <div id="mediaPlaceholder" class="text-center p-6 space-y-1.5">
@@ -514,13 +514,56 @@ COACH_HTML = r"""<!DOCTYPE html>
 
       const container = document.getElementById("tvChartContainer");
       if (!container) return;
-      container.innerHTML = `<div id="tv_live_widget" style="width:100%;height:360px;"></div>`;
+      container.innerHTML = `<div id="tv_live_widget" style="width:100%;height:480px;"></div>`;
 
       const initWidget = () => {
         if (typeof TradingView === "undefined") {
           setTimeout(initWidget, 250);
           return;
         }
+        new TradingView.widget({
+          autosize: true,
+          symbol: tvSymbol,
+          interval: tvInterval,
+          timezone: "Asia/Dhaka",
+          theme: "dark",
+          style: "1",
+          locale: "en",
+          enable_publishing: false,
+          withdateranges: true,
+          hide_side_toolbar: false,
+          allow_symbol_change: true,
+          save_image: false,
+          container_id: "tv_live_widget"
+        });
+      };
+      initWidget();
+      logMsg(`লাইভ চার্ট চালু: ${tvSymbol} (${t})`, "text-emerald-400");
+    }
+
+    function executeAiAutoAction(outTxt) {
+      const t = (outTxt || "").toLowerCase();
+      if (!t) return;
+      const p = detectPairFromText(t);
+      if (p && /বদল|খুল|দেখা|সুইচ|করেছি|দিচ্ছি/.test(t)) {
+        switchPair(p);
+      }
+      if (/১\s*মিনিট|1m/.test(t) && /করেছি|দিচ্ছি|বদল/.test(t)) switchPair(document.getElementById("pairInput").value, "1");
+      else if (/৫\s*মিনিট|5m/.test(t) && /করেছি|দিচ্ছি|বদল/.test(t)) switchPair(document.getElementById("pairInput").value, "5");
+      else if (/১৫\s*মিনিট|15m/.test(t) && /করেছি|দিচ্ছি|বদল/.test(t)) switchPair(document.getElementById("pairInput").value, "15");
+      else if (/১\s*ঘন্টা|1h/.test(t) && /করেছি|দিচ্ছি|বদল/.test(t)) switchPair(document.getElementById("pairInput").value, "1H");
+      else if (/৪\s*ঘন্টা|4h/.test(t) && /করেছি|দিচ্ছি|বদল/.test(t)) switchPair(document.getElementById("pairInput").value, "4H");
+
+      if (/ক্যামেরা/.test(t) && /চালু|খুল|ওপেন|দিচ্ছি|করেছি/.test(t)) startCamera();
+      else if (/স্ক্রিন\s*শেয়ার|স্ক্রিন/.test(t) && /চালু|খুল|ওপেন|দিচ্ছি|করেছি/.test(t)) startScreenShare();
+      else if (/মার্ক|ক্যাপচার/.test(t) && /করছি|দিচ্ছি|করেছি/.test(t)) captureLiveChartAndMark();
+      else if (/ডিপ\s*স্ক্যান|স্ক্যান/.test(t) && /করছি|দিচ্ছি|করেছি/.test(t)) triggerScan("deep_all_snr");
+      else if (/সিগন্যাল/.test(t) && /করছি|দিচ্ছি|করেছি/.test(t)) triggerScan("signal");
+      else if (/ডাউনলোড/.test(t) && /করছি|দিচ্ছি|করেছি/.test(t)) downloadMarkedChart();
+      else if (/মিউট/.test(t) && /করেছি|দিচ্ছি/.test(t)) { if (!isMuted) toggleMute(); }
+      else if (/আনমিউট/.test(t) && /করেছি|দিচ্ছি/.test(t)) { if (isMuted) toggleMute(); }
+      else if (/রিসেট/.test(t) && /করেছি|দিচ্ছি/.test(t)) resetDay();
+    }
         new TradingView.widget({
           autosize: true,
           symbol: tvSymbol,
@@ -752,8 +795,7 @@ COACH_HTML = r"""<!DOCTYPE html>
           const outTxt = msg.serverContent?.outputTranscription?.text;
           if (outTxt) {
             logMsg("সুফিয়া: " + outTxt, "text-emerald-300");
-            const p = detectPairFromText(outTxt);
-            if (p && /বদল|খুল|দেখা/.test(outTxt)) switchPair(p);
+            executeAiAutoAction(outTxt);
           }
         } catch (e) {}
       };
