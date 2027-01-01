@@ -1,3 +1,5 @@
+from server.guard_extra import router as guard_extra_router
+app.include_router(guard_extra_router)
 
 import os
 import json
