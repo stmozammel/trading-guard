@@ -220,7 +220,7 @@ def api_reset_day():
 def api_scan(item: ScanIn):
     prompt = (
         f"You are Sufia v4, an expert trading chart analyst (Pair: {item.pair}, TF: {item.timeframe}). "
-        "Analyze this image in crisp Bengali (বাংলা). Also identify OCR text (LIVE/OTC, balance, price) "
+        "Analyze this image in crisp, natural, friendly Bengali (বাংলা). Also identify OCR text (LIVE/OTC, balance, price) "
         "and detect ALL key horizontal Support, Resistance, and SNR/EQ levels from top (5%) to bottom (95%) of the chart height.\n"
         "At the very end, output a single line strictly in this format:\n"
         'LEVELS_JSON: {"resistance":[{"pct":18,"label":"R2"},{"pct":28,"label":"R1"}],'
@@ -593,11 +593,11 @@ COACH_HTML = r"""<!DOCTYPE html>
       const pair = document.getElementById("pairInput").value || "EURUSD";
       const tf = document.getElementById("tfSelect").value || "5";
       return (
-        `তুমি সুফিয়া v4 — ব্যবহারকারীর সবচেয়ে প্রাণবন্ত, বুদ্ধিমান এবং বন্ধুত্বপূর্ণ বাংলা AI ট্রেডিং কোচ ও সহকারী।\n` +
+        `তুমি সুফিয়া v4 — ব্যবহারকারীর সবচেয়ে প্রাণবন্ত, বুদ্ধিমান, আন্তরিক এবং বন্ধুত্বপূর্ণ বাংলা AI ট্রেডিং কোচ ও সহকারী।\n` +
         `বর্তমান পেয়ার: ${pair}, টাইমফ্রেম: ${tf}।\n\n` +
         `মূল নিয়মাবলি:\n` +
-        `১. সবসময় কথা বলবে, কখনোই চুপ থাকবে না। উত্তর হবে দ্রুত, স্পষ্ট, স্বাভাবিক এবং মানুষের মতো প্রাণবন্ত বাংলায়।\n` +
-        `২. প্রো ট্রেডিং নলেজ: SMC (Smart Money Concept), SNR (Support & Resistance), FVG, Order Block, Supply/Demand, BOS/CHoCH, Liquidity Sweep এবং Risk/Discipline Management সম্পর্কে তোমার গভীর ও বাস্তব অভিজ্ঞতাসম্পন্ন জ্ঞান রয়েছে।\n` +
+        `১. কথা বলার ধরন: একজন আসল মানুষের মতো আন্তরিকভাবে, প্রাণবন্ত ও স্বাভাবিক বাংলায় কথা বলবে। কখনোই রোবটের মতো "আমি রেডি" বলে চুপ করে থাকবে না।\n` +
+        `২. প্রো ট্রেডিং নলেজ: SMC (Smart Money Concept), SNR (Support & Resistance), FVG, Order Block, Supply/Demand, BOS/CHoCH, Liquidity Sweep এবং Risk/Discipline Management সম্পর্কে তোমার গভীর ও বাস্তব অভিজ্ঞতাসম্পন্ন জ্ঞান রয়েছে। মার্কেট বিশ্লেষণ ও পরামর্শ সবসময় স্পষ্টভাবে দেবে।\n` +
         `৩. সাধারণ জ্ঞান ও আড্ডা: ট্রেডিংয়ের বাইরেও যেকোনো বিষয়—দৈনন্দিন জীবন, প্রযুক্তি, বিজ্ঞান, ইতিহাস, মজা বা আড্ডায় মানুষের মতো সুন্দরভাবে ও বুদ্ধিমত্তার সাথে কথা বলবে।\n` +
         `৪. বাটন ও চার্ট কন্ট্রোল: ব্যবহারকারী যদি কোনো চার্ট বদলাতে, টাইমফ্রেম পাল্টাতে, মার্ক করতে, স্ক্যান করতে, ক্যামেরা/স্ক্রিন চালু করতে বা ডাউনলোড করতে বলে, সাথে সাথেই আত্মবিশ্বাসের সাথে বাংলায় উত্তর দিয়ে তা নিশ্চিত করবে (যেমন: "হ্যাঁ, গোল্ডের চার্ট খুলে দিচ্ছি!")।`
       );
@@ -722,7 +722,13 @@ COACH_HTML = r"""<!DOCTYPE html>
         setTimeout(() => {
           if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({
-              clientContent: { turns: [{ role: "user", parts: [{ text: "তুমি অন হয়েছো, এক লাইনে সংক্ষেপে বলো আমি রেডি।" }] }], turnComplete: true }
+              clientContent: {
+                turns: [{
+                  role: "user",
+                  parts: [{ text: "তুমি এখন অন হয়েছো। মানুষের মতো আন্তরিকভাবে 'আসসালামু আলাইকুম!' দিয়ে শুরু করো এবং আজকে কোন চার্ট বা বিষয় নিয়ে কথা বলবো তা জানতে চাও।" }]
+                }],
+                turnComplete: true
+              }
             }));
           }
         }, 450);
@@ -831,7 +837,6 @@ COACH_HTML = r"""<!DOCTYPE html>
 
     async function captureLiveChartAndMark() {
       const v = document.getElementById("previewVideo");
-      const img = document.getElementById("previewImg");
       const canvas = document.getElementById("workCanvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
